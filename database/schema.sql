@@ -1,0 +1,156 @@
+-- AUDIO DIGITAL - схема базы данных PostgreSQL
+
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+-- Таблица пользователей
+CREATE TABLE IF NOT EXISTS users (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  name VARCHAR(255) NOT NULL,
+  email VARCHAR(255) UNIQUE NOT NULL,
+  password VARCHAR(255) NOT NULL,
+  role VARCHAR(50) NOT NULL DEFAULT 'ARTIST' CHECK (role IN ('ARTIST', 'MODERATOR', 'ADMINISTRATOR')),
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  is_email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+  reset_token VARCHAR(255),
+  reset_token_expires TIMESTAMP,
+  created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS profiles (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id UUID UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+  artist_name VARCHAR(255),
+  bio TEXT,
+  country VARCHAR(100),
+  city VARCHAR(100),
+  label VARCHAR(255),
+  avatar_url TEXT,
+  social_links JSONB DEFAULT '{}',
+  created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+-- Таблица релизов
+CREATE TABLE IF NOT EXISTS releases (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  title VARCHAR(255) NOT NULL,
+  artist_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  artist_name VARCHAR(255),
+  genre VARCHAR(100),
+  type VARCHAR(50) NOT NULL DEFAULT 'Single' CHECK (type IN ('Single', 'EP', 'Album')),
+  release_date DATE NOT NULL DEFAULT CURRENT_DATE,
+  description TEXT,
+  label VARCHAR(255),
+  catalog_number VARCHAR(100),
+  status VARCHAR(50) NOT NULL DEFAULT 'Draft' CHECK (status IN ('Draft', 'Pending', 'In Review', 'Approved', 'Rejected', 'Delivered')),
+  file_url TEXT,
+  cover_url TEXT,
+  file_name VARCHAR(255),
+  cover_name VARCHAR(255),
+  moderator_comment TEXT,
+  moderator_id UUID REFERENCES users(id),
+  views INTEGER DEFAULT 0,
+  likes INTEGER DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  reviewed_at TIMESTAMP
+);
+
+-- Таблица треков
+CREATE TABLE IF NOT EXISTS tracks (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  release_id UUID REFERENCES releases(id) ON DELETE CASCADE,
+  title VARCHAR(255) NOT NULL,
+  track_number INTEGER NOT NULL,
+  duration VARCHAR(50),
+  file_url TEXT,
+  file_name VARCHAR(255),
+  created_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+-- Таблица новостей
+CREATE TABLE IF NOT EXISTS news (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  title VARCHAR(255) NOT NULL,
+  content TEXT NOT NULL,
+  author_id UUID REFERENCES users(id),
+  image_url TEXT,
+  is_published BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+-- Таблица уведомлений
+CREATE TABLE IF NOT EXISTS notifications (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  title VARCHAR(255) NOT NULL,
+  message TEXT NOT NULL,
+  type VARCHAR(50) DEFAULT 'info',
+  is_read BOOLEAN DEFAULT FALSE,
+  release_id UUID REFERENCES releases(id),
+  created_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+-- Таблица журнала действий
+CREATE TABLE IF NOT EXISTS logs (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  admin_id UUID REFERENCES users(id),
+  action VARCHAR(255) NOT NULL,
+  target_id UUID,
+  target_type VARCHAR(100),
+  details JSONB DEFAULT '{}',
+  created_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+-- Таблица настроек платформы
+CREATE TABLE IF NOT EXISTS settings (
+  key VARCHAR(255) PRIMARY KEY,
+  value JSONB NOT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+-- Индексы
+CREATE INDEX IF NOT EXISTS idx_releases_artist ON releases(artist_id);
+CREATE INDEX IF NOT EXISTS idx_releases_status ON releases(status);
+CREATE INDEX IF NOT EXISTS idx_releases_created ON releases(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id);
+CREATE INDEX IF NOT EXISTS idx_logs_created ON logs(created_at DESC);
+
+-- Начальные настройки
+INSERT INTO settings (key, value) VALUES 
+  ('site_name', '"AUDIO DIGITAL"'),
+  ('site_description', '"Музыкальный дистрибьютор"'),
+  ('moderation_enabled', 'true'),
+  ('auto_approve', 'false')
+ON CONFLICT (key) DO NOTHING;
+
+-- Создание администратора по умолчанию (пароль: admin12345)
+INSERT INTO users (id, name, email, password, role, is_email_verified) 
+VALUES (
+  uuid_generate_v4(),
+  'Администратор',
+  'admin@audiodigital.ru',
+  '$2b$12$Qd7eMZ.KheehwFuPRWCzsed9sgcRPHOSgu/NJHf1hPFJhDO8V7UVK',
+  'ADMINISTRATOR',
+  TRUE
+) ON CONFLICT (email) DO NOTHING;
+
+-- Создание модератора по умолчанию (пароль: moderator12345)
+INSERT INTO users (id, name, email, password, role, is_email_verified) 
+VALUES (
+  uuid_generate_v4(),
+  'Модератор',
+  'moderator@audiodigital.ru',
+  '$2b$12$bn2eGEpuwE7cYdhTG/aEGeRueCEBLe3pAoC6gBjGtRybPD1Ljwb/6',
+  'MODERATOR',
+  TRUE
+) ON CONFLICT (email) DO NOTHING;
+
+-- Примеры новостей
+INSERT INTO news (title, content, is_published) VALUES
+  ('Запуск AUDIO DIGITAL', 'Мы рады представить новую платформу для дистрибуции музыки. Регистрируйтесь и загружайте свои первые релизы!', TRUE),
+  ('Новые платформы', 'Теперь мы работаем с 200+ стриминговыми платформами по всему миру.', TRUE),
+  ('Обновление модерации', 'Проверка релизов занимает до 7 дней. Модераторы оставляют комментарии по каждому релизу.', TRUE)
+ON CONFLICT DO NOTHING;

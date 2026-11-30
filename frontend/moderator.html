@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AUDIO DIGITAL - Панель модератора</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+  <header class="navbar">
+    <div class="logo"><span>▭</span>AUDIO DIGITAL <small style="font-size:12px;color:var(--text-muted);-webkit-text-fill-color:var(--text-muted);">/ Модератор</small></div>
+    <nav class="nav-links">
+      <a href="/">Главная</a>
+      <a href="/dashboard.html">Кабинет</a>
+    </nav>
+    <div class="auth-buttons">
+      <span class="user-name" id="header-username"></span>
+      <button class="btn-login" id="logout-btn">Выйти</button>
+    </div>
+  </header>
+
+  <div class="dashboard-container">
+    <aside class="sidebar">
+      <div class="sidebar-menu">
+        <button class="menu-item active" data-section="queue">📋 Очередь проверки</button>
+        <button class="menu-item" data-section="review">🔍 Проверка релиза</button>
+        <button class="menu-item" data-section="history">📜 История</button>
+      </div>
+    </aside>
+
+    <main class="dashboard-main">
+      <section id="section-queue" class="dash-section active">
+        <h1>Очередь проверки</h1>
+        <div id="mod-queue" class="releases-list"></div>
+      </section>
+
+      <section id="section-review" class="dash-section">
+        <h1>Проверка релиза</h1>
+        <div id="review-content"></div>
+      </section>
+
+      <section id="section-history" class="dash-section">
+        <h1>История проверок</h1>
+        <div id="mod-history" class="releases-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="moderator.js"></script>
+</body>
+</html>

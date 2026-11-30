@@ -1,0 +1,72 @@
+const express = require('express');
+const path = require('path');
+const { Pool } = require('pg');
+const cors = require('cors');
+const helmet = require('helmet');
+const dotenv = require('dotenv');
+const morgan = require('morgan');
+const { v4: uuidv4 } = require('uuid');
+
+dotenv.config();
+
+// Database connection
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false,
+});
+
+pool.on('connect', () => {
+  console.log('Database connected successfully');
+});
+
+pool.on('error', (err) => {
+  console.error('Database error:', err);
+  process.exit(1);
+});
+
+// Make pool available to routes
+global.pool = pool;
+
+// Initialize UUID helper globally
+global.uuidv4 = uuidv4;
+
+// Create Express app
+const app = express();
+
+// Middleware
+app.use(helmet());
+app.use(cors());
+app.use(express.json());
+app.use(morgan('combined'));
+
+// API routes
+app.use('/api/artists', require('./routes/artistRoutes'));
+app.use('/api/releases', require('./routes/releaseRoutes'));
+app.use('/api/auth', require('./routes/authRoutes'));
+app.use('/api/moderation', require('./routes/moderationRoutes'));
+app.use('/api/admin', require('./routes/adminRoutes'));
+app.use('/api/news', require('./routes/newsRoutes'));
+
+// Раздача загруженных файлов
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
+// Health check
+app.get('/health', (req, res) => {
+  res.json({ status: 'OK', message: 'AUDIO DIGITAL API is running' });
+});
+
+// Serve static files in production
+if (process.env.NODE_ENV === 'production') {
+  app.use(express.static(path.join(__dirname, '../frontend')));
+  app.get('/{*splat}', (req, res) => {
+    res.sendFile(path.resolve(__dirname, '../frontend', 'index.html'));
+  });
+}
+
+const PORT = process.env.PORT || 5000;
+
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
+});
+
+module.exports = app;

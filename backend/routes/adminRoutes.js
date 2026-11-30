@@ -1,0 +1,298 @@
+const express = require('express');
+const router = express.Router();
+const bcrypt = require('bcryptjs');
+const auth = require('../middleware/auth');
+const { authorize } = require('../middleware/auth');
+
+// ========== СТАТИСТИКА ==========
+router.get('/dashboard', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+  try {
+    const userStats = await global.pool.query('SELECT role, COUNT(*)::int as count FROM users GROUP BY role');
+    const releaseStats = await global.pool.query('SELECT status, COUNT(*)::int as count FROM releases GROUP BY status');
+    const totalUsers = await global.pool.query('SELECT COUNT(*)::int as count FROM users');
+    const totalReleases = await global.pool.query('SELECT COUNT(*)::int as count FROM releases');
+    const newsCount = await global.pool.query('SELECT COUNT(*)::int as count FROM news');
+
+    res.json({
+      users: userStats.rows,
+      totalUsers: totalUsers.rows[0].count,
+      releases: releaseStats.rows,
+      totalReleases: totalReleases.rows[0].count,
+      newsCount: newsCount.rows[0].count
+    });
+  } catch (error) {
+    console.error('Ошибка статистики:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
+// ========== ПОЛЬЗОВАТЕЛИ ==========
+router.get('/users', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+  try {
+    const result = await global.pool.query(
+      'SELECT id, name, email, role, is_active, is_email_verified, created_at FROM users ORDER BY created_at DESC'
+    );
+    res.json({ users: result.rows });
+  } catch (error) {
+    console.error('Ошибка:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
+// Блокировка / разблокировка
+router.patch('/users/:id/block', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+  try {
+    const { isActive } = req.body;
+    const result = await global.pool.query(
+      'UPDATE users SET is_active = $1, updated_at = NOW() WHERE id = $2 RETURNING id, name, email, is_active',
+      [isActive !== false, req.params.id]
+    );
+
+    if (result.rows.length === 0) return res.status(404).json({ message: 'Пользователь не найден.' });
+
+    await logAction(req.user.id, isActive !== false ? 'Пользователь разблокирован' : 'Пользователь заблокирован', req.params.id, 'user');
+
+    res.json({ message: isActive !== false ? 'Пользователь разблокирован' : 'Пользователь заблокирован', user: result.rows[0] });
+  } catch (error) {
+    console.error('Ошибка:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
+// Изменение роли
+router.patch('/users/:id/role', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+  try {
+    const { role } = req.body;
+    const allowedRoles = ['ARTIST', 'MODERATOR', 'ADMINISTRATOR'];
+
+    if (!allowedRoles.includes(role)) {
+      return res.status(400).json({ message: 'Недопустимая роль.' });
+    }
+
+    const result = await global.pool.query(
+      'UPDATE users SET role = $1, updated_at = NOW() WHERE id = $2 RETURNING id, name, email, role',
+      [role, req.params.id]
+    );
+
+    if (result.rows.length === 0) return res.status(404).json({ message: 'Пользователь не найден.' });
+
+    await logAction(req.user.id, `Изменена роль на ${role}`, req.params.id, 'user');
+
+    res.json({ message: 'Роль обновлена', user: result.rows[0] });
+  } catch (error) {
+    console.error('Ошибка:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
+// Удаление пользователя
+router.delete('/users/:id', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+  try {
+    if (req.params.id === req.user.id) {
+      return res.status(400).json({ message: 'Нельзя удалить себя.' });
+    }
+
+    const result = await global.pool.query('DELETE FROM users WHERE id = $1 RETURNING id', [req.params.id]);
+    if (result.rows.length === 0) return res.status(404).json({ message: 'Пользователь не найден.' });
+
+    await logAction(req.user.id, 'Пользователь удалён', req.params.id, 'user');
+    res.json({ message: 'Пользователь удалён.' });
+  } catch (error) {
+    console.error('Ошибка:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
+// Создание модератора/администратора
+router.post('/staff', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+  try {
+    const { name, email, password, role } = req.body;
+    const allowedRoles = ['MODERATOR', 'ADMINISTRATOR'];
+
+    if (!name || !email || !password) {
+      return res.status(400).json({ message: 'Имя, email и пароль обязательны.' });
+    }
+
+    if (!allowedRoles.includes(role)) {
+      return res.status(400).json({ message: 'Недопустимая роль.' });
+    }
+
+    const existing = await global.pool.query('SELECT id FROM users WHERE email = $1', [email]);
+    if (existing.rows.length > 0) {
+      return res.status(409).json({ message: 'Пользователь с таким email уже существует.' });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, process.env.BCRYPT_SALT_ROUNDS || 12);
+
+    const result = await global.pool.query(
+      'INSERT INTO users (id, name, email, password, role, is_email_verified) VALUES ($1, $2, $3, $4, $5, TRUE) RETURNING id, name, email, role',
+      [global.uuidv4(), name, email, hashedPassword, role]
+    );
+
+    await logAction(req.user.id, `Создан ${role}: ${name}`, result.rows[0].id, 'user');
+
+    res.status(201).json({ message: 'Сотрудник создан', user: result.rows[0] });
+  } catch (error) {
+    console.error('Ошибка:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
+// ========== РЕЛИЗЫ ==========
+router.get('/releases', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+  try {
+    const { status } = req.query;
+    let query = 'SELECT r.*, u.name as artist, u.email as artist_email FROM releases r JOIN users u ON r.artist_id = u.id';
+    const params = [];
+
+    if (status) {
+      query += ' WHERE r.status = $1';
+      params.push(status);
+    }
+    query += ' ORDER BY r.created_at DESC';
+
+    const result = await global.pool.query(query, params);
+    res.json({ releases: result.rows });
+  } catch (error) {
+    console.error('Ошибка:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
+router.delete('/releases/:id', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+  try {
+    const result = await global.pool.query('DELETE FROM releases WHERE id = $1 RETURNING id', [req.params.id]);
+    if (result.rows.length === 0) return res.status(404).json({ message: 'Релиз не найден.' });
+
+    await logAction(req.user.id, 'Релиз удалён администратором', req.params.id, 'release');
+    res.json({ message: 'Релиз удалён.' });
+  } catch (error) {
+    console.error('Ошибка:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
+// ========== НОВОСТИ ==========
+router.get('/news', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+  try {
+    const result = await global.pool.query(
+      'SELECT n.*, u.name as author FROM news n LEFT JOIN users u ON n.author_id = u.id ORDER BY n.created_at DESC'
+    );
+    res.json({ news: result.rows });
+  } catch (error) {
+    console.error('Ошибка:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
+router.post('/news', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+  try {
+    const { title, content, isPublished } = req.body;
+    if (!title || !content) {
+      return res.status(400).json({ message: 'Заголовок и содержание обязательны.' });
+    }
+
+    const result = await global.pool.query(
+      'INSERT INTO news (id, title, content, author_id, is_published) VALUES ($1, $2, $3, $4, $5) RETURNING *',
+      [global.uuidv4(), title, content, req.user.id, isPublished !== false]
+    );
+
+    await logAction(req.user.id, `Создана новость: ${title}`, result.rows[0].id, 'news');
+    res.status(201).json({ message: 'Новость создана', news: result.rows[0] });
+  } catch (error) {
+    console.error('Ошибка:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
+router.put('/news/:id', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+  try {
+    const { title, content, isPublished } = req.body;
+
+    const result = await global.pool.query(
+      'UPDATE news SET title = $1, content = $2, is_published = $3, updated_at = NOW() WHERE id = $4 RETURNING *',
+      [title, content, isPublished !== false, req.params.id]
+    );
+
+    if (result.rows.length === 0) return res.status(404).json({ message: 'Новость не найдена.' });
+
+    await logAction(req.user.id, `Обновлена новость: ${title}`, req.params.id, 'news');
+    res.json({ message: 'Новость обновлена', news: result.rows[0] });
+  } catch (error) {
+    console.error('Ошибка:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
+router.delete('/news/:id', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+  try {
+    const result = await global.pool.query('DELETE FROM news WHERE id = $1 RETURNING id', [req.params.id]);
+    if (result.rows.length === 0) return res.status(404).json({ message: 'Новость не найдена.' });
+
+    await logAction(req.user.id, 'Новость удалена', req.params.id, 'news');
+    res.json({ message: 'Новость удалена.' });
+  } catch (error) {
+    console.error('Ошибка:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
+// ========== НАСТРОЙКИ ==========
+router.get('/settings', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+  try {
+    const result = await global.pool.query('SELECT key, value, updated_at FROM settings ORDER BY key');
+    res.json({ settings: result.rows });
+  } catch (error) {
+    console.error('Ошибка:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
+router.put('/settings/:key', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+  try {
+    const { value } = req.body;
+
+    const result = await global.pool.query(
+      `INSERT INTO settings (key, value, updated_at) VALUES ($1, $2, NOW())
+       ON CONFLICT (key) DO UPDATE SET value = $2, updated_at = NOW() RETURNING *`,
+      [req.params.key, JSON.stringify(value)]
+    );
+
+    await logAction(req.user.id, `Изменена настройка: ${req.params.key}`, null, 'settings');
+    res.json({ message: 'Настройка сохранена', setting: result.rows[0] });
+  } catch (error) {
+    console.error('Ошибка:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
+// ========== ЖУРНАЛ ==========
+router.get('/logs', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+  try {
+    const { limit = 100, offset = 0 } = req.query;
+    const result = await global.pool.query(
+      `SELECT l.*, u.name as admin_name FROM logs l LEFT JOIN users u ON l.admin_id = u.id
+       ORDER BY l.created_at DESC LIMIT $1 OFFSET $2`,
+      [parseInt(limit), parseInt(offset)]
+    );
+
+    const count = await global.pool.query('SELECT COUNT(*)::int as total FROM logs');
+    res.json({ logs: result.rows, total: count.rows[0].total });
+  } catch (error) {
+    console.error('Ошибка:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
+async function logAction(adminId, action, targetId, targetType, details = {}) {
+  try {
+    await global.pool.query(
+      'INSERT INTO logs (id, admin_id, action, target_id, target_type, details) VALUES ($1, $2, $3, $4, $5, $6)',
+      [global.uuidv4(), adminId, action, targetId, targetType, JSON.stringify(details)]
+    );
+  } catch (error) {
+    console.error('Ошибка записи в журнал:', error);
+  }
+}
+
+module.exports = router;

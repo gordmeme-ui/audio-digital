@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AUDIO DIGITAL - Админ-панель</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="dashboard.css">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <header class="navbar">
+    <div class="logo"><span>▭</span>AUDIO DIGITAL <small style="font-size:12px;color:var(--red-accent);-webkit-text-fill-color:var(--red-accent);">/ ADMIN</small></div>
+    <nav class="nav-links">
+      <a href="/">Главная</a>
+      <a href="/dashboard.html">Кабинет</a>
+    </nav>
+    <div class="auth-buttons">
+      <span class="user-name" id="header-username"></span>
+      <button class="btn-login" id="logout-btn">Выйти</button>
+    </div>
+  </header>
+
+  <div class="dashboard-container">
+    <aside class="sidebar">
+      <div class="sidebar-menu">
+        <button class="menu-item active" data-section="overview">📊 Статистика</button>
+        <button class="menu-item" data-section="users">👥 Пользователи</button>
+        <button class="menu-item" data-section="releases">🎵 Релизы</button>
+        <button class="menu-item" data-section="staff">🛡 Сотрудники</button>
+        <button class="menu-item" data-section="news">📰 Новости</button>
+        <button class="menu-item" data-section="logs">📜 Журнал действий</button>
+        <button class="menu-item" data-section="settings">⚙️ Настройки</button>
+      </div>
+    </aside>
+
+    <main class="dashboard-main">
+      <!-- Статистика -->
+      <section id="section-overview" class="dash-section active">
+        <h1>Статистика платформы</h1>
+        <div class="stats-grid" id="admin-stats"></div>
+        <div id="detailed-stats" class="info-box"></div>
+      </section>
+
+      <!-- Пользователи -->
+      <section id="section-users" class="dash-section">
+        <div class="section-header">
+          <h1>Пользователи</h1>
+        </div>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead><tr><th>Имя</th><th>Email</th><th>Роль</th><th>Статус</th><th>Дата</th><th>Действия</th></tr></thead>
+            <tbody id="users-table"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Релизы -->
+      <section id="section-releases" class="dash-section">
+        <div class="section-header">
+          <h1>Все релизы</h1>
+          <select id="status-filter" class="filter-select">
+            <option value="">Все статусы</option>
+            <option value="Draft">Draft</option>
+            <option value="Pending">Pending</option>
+            <option value="In Review">In Review</option>
+            <option value="Approved">Approved</option>
+            <option value="Rejected">Rejected</option>
+            <option value="Delivered">Delivered</option>
+          </select>
+        </div>
+        <div id="admin-releases" class="releases-list"></div>
+      </section>
+
+      <!-- Сотрудники -->
+      <section id="section-staff" class="dash-section">
+        <div class="section-header">
+          <h1>Управление сотрудниками</h1>
+        </div>
+        <form id="staff-form" class="release-form" style="margin-bottom:30px;">
+          <h3>Создать модератора / администратора</h3>
+          <div class="form-row">
+            <div class="form-group"><label for="staff-name">Имя</label><input type="text" id="staff-name" required></div>
+            <div class="form-group"><label for="staff-email">Email</label><input type="email" id="staff-email" required></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="staff-password">Пароль</label><input type="password" id="staff-password" required minlength="8"></div>
+            <div class="form-group"><label for="staff-role">Роль</label>
+              <select id="staff-role"><option value="MODERATOR">MODERATOR</option><option value="ADMINISTRATOR">ADMINISTRATOR</option></select>
+            </div>
+          </div>
+          <div class="form-actions"><button type="submit" class="btn-primary">Создать</button></div>
+        </form>
+        <div id="staff-list" class="releases-list"></div>
+      </section>
+
+      <!-- Новости -->
+      <section id="section-news" class="dash-section">
+        <div class="section-header"><h1>Управление новостями</h1></div>
+        <form id="news-form" class="release-form" style="margin-bottom:30px;">
+          <h3>Новая новость</h3>
+          <div class="form-group"><label for="news-title">Заголовок</label><input type="text" id="news-title" required></div>
+          <div class="form-group"><label for="news-content">Содержание</label><textarea id="news-content" rows="4" required></textarea></div>
+          <div class="form-group"><label><input type="checkbox" id="news-published" checked style="width:auto;"> Опубликовать</label></div>
+          <div class="form-actions"><button type="submit" class="btn-primary">Опубликовать</button></div>
+        </form>
+        <div id="news-list" class="releases-list"></div>
+      </section>
+
+      <!-- Журнал -->
+      <section id="section-logs" class="dash-section">
+        <div class="section-header"><h1>Журнал действий</h1></div>
+        <div id="logs-list" class="releases-list"></div>
+      </section>
+
+      <!-- Настройки -->
+      <section id="section-settings" class="dash-section">
+        <div class="section-header"><h1>Настройки платформы</h1></div>
+        <form id="settings-form" class="release-form"></form>
+        <div id="settings-message" class="auth-message"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="admin.js"></script>
+</body>
+</html>

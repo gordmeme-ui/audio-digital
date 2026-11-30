@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AUDIO DIGITAL - Личный кабинет</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+  <header class="navbar">
+    <div class="logo"><span>▭</span>AUDIO DIGITAL</div>
+    <nav class="nav-links">
+      <a href="/">Главная</a>
+      <a href="#" id="nav-releases">Мои релизы</a>
+      <a href="#" id="nav-profile">Профиль</a>
+    </nav>
+    <div class="auth-buttons">
+      <span class="user-name" id="header-username"></span>
+      <button class="btn-login" id="logout-btn">Выйти</button>
+    </div>
+  </header>
+
+  <div class="dashboard-container">
+    <!-- Боковое меню -->
+    <aside class="sidebar">
+      <div class="sidebar-menu">
+        <button class="menu-item active" data-section="overview">📊 Обзор</button>
+        <button class="menu-item" data-section="releases">🎵 Мои релизы</button>
+        <button class="menu-item" data-section="new-release">➕ Создать релиз</button>
+        <button class="menu-item" data-section="profile">👤 Профиль</button>
+        <button class="menu-item" data-section="notifications">🔔 Уведомления <span class="badge" id="notif-badge">0</span></button>
+      </div>
+    </aside>
+
+    <!-- Основной контент -->
+    <main class="dashboard-main">
+      <!-- Обзор -->
+      <section id="section-overview" class="dash-section active">
+        <h1>Добро пожаловать, <span id="welcome-name"></span>!</h1>
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-icon green">🎵</div>
+            <div>
+              <span class="stat-number" id="stat-releases">0</span>
+              <span class="stat-label">Всего релизов</span>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon yellow">⏳</div>
+            <div>
+              <span class="stat-number" id="stat-pending">0</span>
+              <span class="stat-label">На модерации</span>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon red">✅</div>
+            <div>
+              <span class="stat-number" id="stat-approved">0</span>
+              <span class="stat-label">Одобрено</span>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon blue">👁</div>
+            <div>
+              <span class="stat-number" id="stat-views">0</span>
+              <span class="stat-label">Просмотров</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="info-box">
+          <h3>Как это работает</h3>
+          <ol>
+            <li>Создайте релиз и загрузите аудиофайлы и обложку</li>
+            <li>Отправьте релиз на модерацию (статус Pending)</li>
+            <li>Модератор проверяет релиз в течение <strong>7 дней</strong></li>
+            <li>Получите уведомление о решении и комментарий модератора</li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- Мои релизы -->
+      <section id="section-releases" class="dash-section">
+        <div class="section-header">
+          <h1>Мои релизы</h1>
+          <button class="btn-primary" id="btn-new-release">Создать релиз</button>
+        </div>
+        <div id="releases-list" class="releases-list"></div>
+      </section>
+
+      <!-- Создание релиза -->
+      <section id="section-new-release" class="dash-section">
+        <h1>Создание релиза</h1>
+        <form id="release-form" class="release-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="release-title">Название релиза *</label>
+              <input type="text" id="release-title" required placeholder="Название вашего релиза">
+            </div>
+            <div class="form-group">
+              <label for="release-artist">Исполнитель *</label>
+              <input type="text" id="release-artist" required placeholder="Имя исполнителя">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="release-type">Тип релиза *</label>
+              <select id="release-type" required>
+                <option value="Single">Single</option>
+                <option value="EP">EP</option>
+                <option value="Album">Album</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="release-genre">Жанр</label>
+              <input type="text" id="release-genre" placeholder="Например: Hip-Hop">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="release-date">Дата выхода</label>
+              <input type="date" id="release-date">
+            </div>
+            <div class="form-group">
+              <label for="release-label">Лейбл</label>
+              <input type="text" id="release-label" placeholder="Название лейбла">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="release-catalog">Каталоговый номер</label>
+            <input type="text" id="release-catalog" placeholder="ADR-001">
+          </div>
+
+          <div class="form-group">
+            <label for="release-description">Описание</label>
+            <textarea id="release-description" rows="4" placeholder="Описание релиза"></textarea>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="release-cover">Обложка (PNG/JPG, до 10 МБ)</label>
+              <input type="file" id="release-cover" accept="image/png,image/jpeg,image/webp">
+            </div>
+            <div class="form-group">
+              <label for="release-audio">Аудиофайл (MP3/WAV, до 100 МБ)</label>
+              <input type="file" id="release-audio" accept="audio/mpeg,audio/wav,audio/x-wav">
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="button" class="btn-secondary" id="btn-save-draft">Сохранить черновик</button>
+            <button type="submit" class="btn-primary">Создать и отправить на модерацию</button>
+          </div>
+        </form>
+        <div id="release-message" class="auth-message"></div>
+      </section>
+
+      <!-- Профиль -->
+      <section id="section-profile" class="dash-section">
+        <h1>Профиль артиста</h1>
+        <form id="profile-form" class="release-form">
+          <div class="form-group">
+            <label for="profile-name">Имя артиста</label>
+            <input type="text" id="profile-name" required>
+          </div>
+          <div class="form-group">
+            <label for="profile-email">Email</label>
+            <input type="email" id="profile-email" disabled>
+          </div>
+          <div class="form-group">
+            <label for="profile-bio">О себе</label>
+            <textarea id="profile-bio" rows="4" placeholder="Расскажите о себе"></textarea>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="profile-country">Страна</label>
+              <input type="text" id="profile-country">
+            </div>
+            <div class="form-group">
+              <label for="profile-city">Город</label>
+              <input type="text" id="profile-city">
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="profile-label">Лейбл</label>
+            <input type="text" id="profile-label">
+          </div>
+          <div class="form-group">
+            <label for="profile-avatar">Аватар</label>
+            <input type="file" id="profile-avatar" accept="image/png,image/jpeg,image/webp">
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn-primary">Сохранить профиль</button>
+          </div>
+        </form>
+        <div id="profile-message" class="auth-message"></div>
+      </section>
+
+      <!-- Уведомления -->
+      <section id="section-notifications" class="dash-section">
+        <h1>Уведомления</h1>
+        <div id="notifications-list" class="notifications-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="dashboard.js"></script>
+</body>
+</html>

@@ -1,0 +1,330 @@
+// AUDIO DIGITAL - логика админ-панели
+
+const API_URL = '/api';
+const token = localStorage.getItem('token');
+const user = JSON.parse(localStorage.getItem('user') || '{}');
+
+if (!token) window.location.href = '/auth.html';
+
+const headers = { 'Authorization': `Bearer ${token}` };
+
+async function api(url, options = {}) {
+  const response = await fetch(`${API_URL}${url}`, {
+    ...options,
+    headers: { ...headers, ...(options.headers || {}) }
+  });
+  const data = await response.json();
+
+  if (response.status === 401 || response.status === 403) {
+    window.location.href = '/auth.html';
+    throw new Error('Нет доступа');
+  }
+
+  if (!response.ok) throw new Error(data.message || 'Ошибка запроса');
+  return data;
+}
+
+document.getElementById('logout-btn').addEventListener('click', () => {
+  localStorage.removeItem('token');
+  localStorage.removeItem('user');
+  window.location.href = '/';
+});
+
+document.getElementById('header-username').textContent = user.name || 'Администратор';
+
+document.querySelectorAll('.menu-item').forEach(item => {
+  item.addEventListener('click', (e) => {
+    const section = e.currentTarget.dataset.section;
+    document.querySelectorAll('.menu-item').forEach(m => m.classList.remove('active'));
+    document.querySelectorAll('.dash-section').forEach(s => s.classList.remove('active'));
+    e.currentTarget.classList.add('active');
+    document.getElementById(`section-${section}`).classList.add('active');
+
+    const loaders = {
+      overview: loadOverview, users: loadUsers, releases: loadReleases,
+      staff: loadStaff, news: loadNews, logs: loadLogs, settings: loadSettings
+    };
+    loaders[section]();
+  });
+});
+
+// Статистика
+async function loadOverview() {
+  try {
+    const data = await api('/admin/dashboard');
+
+    document.getElementById('admin-stats').innerHTML = `
+      <div class="stat-card"><div class="stat-icon green">👥</div><div><span class="stat-number">${data.totalUsers}</span><span class="stat-label">Пользователей</span></div></div>
+      <div class="stat-card"><div class="stat-icon blue">🎵</div><div><span class="stat-number">${data.totalReleases}</span><span class="stat-label">Релизов</span></div></div>
+      <div class="stat-card"><div class="stat-icon yellow">📰</div><div><span class="stat-number">${data.newsCount}</span><span class="stat-label">Новостей</span></div></div>
+    `;
+
+    const roles = data.users.map(r => `${r.role}: ${r.count}`).join(' · ');
+    const statuses = data.releases.map(r => `${r.status}: ${r.count}`).join(' · ');
+
+    document.getElementById('detailed-stats').innerHTML = `
+      <h3>Детализация</h3>
+      <p style="color:var(--text-muted);">Пользователи по ролям: <strong style="color:var(--green-light);">${roles || 'нет'}</strong></p>
+      <p style="color:var(--text-muted);">Релизы по статусам: <strong style="color:var(--green-light);">${statuses || 'нет'}</strong></p>
+    `;
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+// Пользователи
+async function loadUsers() {
+  const tbody = document.getElementById('users-table');
+  try {
+    const data = await api('/admin/users');
+    tbody.innerHTML = (data.users || []).map(u => `
+      <tr>
+        <td>${escapeHtml(u.name)}</td>
+        <td>${escapeHtml(u.email)}</td>
+        <td><span class="status-badge">${u.role}</span></td>
+        <td>${u.is_active ? '<span class="status-badge status-Approved">Активен</span>' : '<span class="status-badge status-Rejected">Заблокирован</span>'}</td>
+        <td>${new Date(u.created_at).toLocaleDateString('ru-RU')}</td>
+        <td class="actions-cell">
+          <select onchange="changeRole('${u.id}', this.value)" class="filter-select" style="padding:6px 10px;font-size:12px;">
+            <option value="ARTIST" ${u.role === 'ARTIST' ? 'selected' : ''}>ARTIST</option>
+            <option value="MODERATOR" ${u.role === 'MODERATOR' ? 'selected' : ''}>MODERATOR</option>
+            <option value="ADMINISTRATOR" ${u.role === 'ADMINISTRATOR' ? 'selected' : ''}>ADMIN</option>
+          </select>
+          <button class="btn-small" onclick="toggleBlock('${u.id}', ${!u.is_active})">${u.is_active ? 'Блок' : 'Разблок'}</button>
+          <button class="btn-small danger" onclick="deleteUser('${u.id}')">Удал</button>
+        </td>
+      </tr>
+    `).join('');
+  } catch (error) {
+    tbody.innerHTML = `<tr><td colspan="6">${error.message}</td></tr>`;
+  }
+}
+
+window.changeRole = async function(id, role) {
+  try {
+    await api(`/admin/users/${id}/role`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role })
+    });
+    alert('Роль обновлена');
+  } catch (error) { alert(error.message); }
+};
+
+window.toggleBlock = async function(id, isActive) {
+  try {
+    await api(`/admin/users/${id}/block`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isActive })
+    });
+    loadUsers();
+  } catch (error) { alert(error.message); }
+};
+
+window.deleteUser = async function(id) {
+  if (!confirm('Удалить пользователя?')) return;
+  try {
+    await api(`/admin/users/${id}`, { method: 'DELETE' });
+    loadUsers();
+  } catch (error) { alert(error.message); }
+};
+
+// Релизы
+async function loadReleases() {
+  const container = document.getElementById('admin-releases');
+  const status = document.getElementById('status-filter').value;
+
+  try {
+    const data = await api(`/admin/releases${status ? `?status=${encodeURIComponent(status)}` : ''}`);
+    container.innerHTML = (data.releases || []).length === 0
+      ? '<div class="empty-state"><h3>Релизов нет</h3></div>'
+      : (data.releases || []).map(r => `
+        <div class="release-item">
+          <div class="release-info">
+            <h3>${escapeHtml(r.title)}</h3>
+            <p>${escapeHtml(r.artist || r.artist_name || '')} · ${escapeHtml(r.artist_email || '')}</p>
+            <div class="release-meta">
+              <span class="status-badge status-${r.status.replace(' ', '\\ ')}">${r.status}</span>
+              <span class="status-badge">${r.type}</span>
+              ${r.moderator_comment ? `<span style="color:#ff4757;font-size:12px;">💬 ${escapeHtml(r.moderator_comment)}</span>` : ''}
+            </div>
+          </div>
+          <div class="release-actions">
+            <button class="btn-small danger" onclick="deleteRelease('${r.id}')">Удалить</button>
+          </div>
+        </div>`).join('');
+  } catch (error) {
+    container.innerHTML = `<div class="empty-state">${error.message}</div>`;
+  }
+}
+
+document.getElementById('status-filter').addEventListener('change', loadReleases);
+
+window.deleteRelease = async function(id) {
+  if (!confirm('Удалить релиз?')) return;
+  try {
+    await api(`/admin/releases/${id}`, { method: 'DELETE' });
+    loadReleases();
+  } catch (error) { alert(error.message); }
+};
+
+// Сотрудники
+document.getElementById('staff-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = {
+    name: document.getElementById('staff-name').value,
+    email: document.getElementById('staff-email').value,
+    password: document.getElementById('staff-password').value,
+    role: document.getElementById('staff-role').value
+  };
+
+  try {
+    await api('/admin/staff', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    alert('Сотрудник создан');
+    e.target.reset();
+    loadStaff();
+    loadUsers();
+  } catch (error) { alert(error.message); }
+});
+
+async function loadStaff() {
+  try {
+    const data = await api('/admin/users');
+    const staff = (data.users || []).filter(u => ['MODERATOR', 'ADMINISTRATOR'].includes(u.role));
+    document.getElementById('staff-list').innerHTML = staff.map(u => `
+      <div class="release-item">
+        <div class="release-info">
+          <h3>${escapeHtml(u.name)}</h3>
+          <p>${escapeHtml(u.email)} · ${u.role}</p>
+        </div>
+        <div class="release-actions">
+          <button class="btn-small" onclick="changeRole('${u.id}', 'ARTIST')">Разжаловать</button>
+        </div>
+      </div>`).join('');
+  } catch (error) { console.error(error); }
+}
+
+// Новости
+document.getElementById('news-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = {
+    title: document.getElementById('news-title').value,
+    content: document.getElementById('news-content').value,
+    isPublished: document.getElementById('news-published').checked
+  };
+
+  try {
+    await api('/admin/news', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    alert('Новость опубликована');
+    e.target.reset();
+    loadNews();
+  } catch (error) { alert(error.message); }
+});
+
+async function loadNews() {
+  try {
+    const data = await api('/admin/news');
+    document.getElementById('news-list').innerHTML = (data.news || []).length === 0
+      ? '<div class="empty-state"><h3>Новостей нет</h3></div>'
+      : (data.news || []).map(n => `
+        <div class="release-item news-item">
+          <div class="release-info">
+            <h3>${escapeHtml(n.title)}</h3>
+            <p>${escapeHtml(n.content.substring(0, 150))}${n.content.length > 150 ? '...' : ''}</p>
+            <div class="release-meta"><span class="status-badge ${n.is_published ? 'status-Approved' : 'status-Draft'}">${n.is_published ? 'Опубликована' : 'Черновик'}</span></div>
+          </div>
+          <div class="release-actions">
+            <button class="btn-small danger" onclick="deleteNews('${n.id}')">Удалить</button>
+          </div>
+        </div>`).join('');
+  } catch (error) { console.error(error); }
+}
+
+window.deleteNews = async function(id) {
+  if (!confirm('Удалить новость?')) return;
+  try {
+    await api(`/admin/news/${id}`, { method: 'DELETE' });
+    loadNews();
+  } catch (error) { alert(error.message); }
+};
+
+// Журнал
+async function loadLogs() {
+  try {
+    const data = await api('/admin/logs');
+    document.getElementById('logs-list').innerHTML = (data.logs || []).length === 0
+      ? '<div class="empty-state"><h3>Журнал пуст</h3></div>'
+      : (data.logs || []).map(l => `
+        <div class="release-item">
+          <div class="release-info">
+            <h3>${escapeHtml(l.action)}</h3>
+            <p>${escapeHtml(l.admin_name || 'Система')} · ${l.target_type || '-'} · ${new Date(l.created_at).toLocaleString('ru-RU')}</p>
+          </div>
+        </div>`).join('');
+  } catch (error) { console.error(error); }
+}
+
+// Настройки
+async function loadSettings() {
+  try {
+    const data = await api('/admin/settings');
+    const form = document.getElementById('settings-form');
+
+    form.innerHTML = (data.settings || []).map(s => {
+      let value = '';
+      try { value = JSON.parse(s.value); } catch (e) { value = s.value; }
+      const isBool = typeof value === 'boolean';
+
+      return `
+        <div class="form-group">
+          <label for="setting-${s.key}">${s.key}</label>
+          ${isBool
+            ? `<select id="setting-${s.key}"><option value="true" ${value ? 'selected' : ''}>Включено</option><option value="false" ${!value ? 'selected' : ''}>Отключено</option></select>`
+            : `<input type="text" id="setting-${s.key}" value="${escapeHtml(String(value))}">`}
+          <button type="button" class="btn-small" style="margin-top:8px;" onclick="saveSetting('${s.key}')">Сохранить</button>
+        </div>`;
+    }).join('');
+  } catch (error) { console.error(error); }
+}
+
+window.saveSetting = async function(key) {
+  const input = document.getElementById(`setting-${key}`);
+  let value = input.value;
+  if (input.tagName === 'SELECT') value = value === 'true';
+  else {
+    try { value = JSON.parse(value); } catch (e) { /* оставляем строкой */ }
+  }
+
+  try {
+    await api(`/admin/settings/${key}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ value })
+    });
+    const el = document.getElementById('settings-message');
+    el.textContent = 'Настройка сохранена';
+    el.className = 'auth-message success';
+  } catch (error) {
+    const el = document.getElementById('settings-message');
+    el.textContent = error.message;
+    el.className = 'auth-message error';
+  }
+};
+
+function escapeHtml(text) {
+  if (!text) return '';
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+loadOverview();

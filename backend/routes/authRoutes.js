@@ -1,0 +1,189 @@
+const express = require('express');
+const router = express.Router();
+const User = require('../models/User');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
+
+// Registration
+router.post('/register', async (req, res) => {
+  try {
+    const { name, email, password } = req.body;
+
+    if (!name || !email || !password) {
+      return res.status(400).json({ message: 'All fields are required.' });
+    }
+
+    // Check if user already exists
+    const existingUser = await global.pool.query(
+      'SELECT id FROM users WHERE email = $1',
+      [email]
+    );
+
+    if (existingUser.rows.length > 0) {
+      return res.status(409).json({ message: 'User with this email already exists.' });
+    }
+
+    const user = new User({
+      name,
+      email,
+      password,
+      role: 'ARTIST'
+    });
+
+    await user.hashPassword();
+
+    const result = await global.pool.query(
+      'INSERT INTO users (id, name, email, password, role) VALUES ($1, $2, $3, $4, $5) RETURNING id, name, email, role',
+      [user.id, user.name, user.email, user.password, user.role]
+    );
+
+    // Generate JWT token
+    const token = jwt.sign(
+      { id: result.rows[0].id, role: result.rows[0].role, name: result.rows[0].name },
+      process.env.JWT_SECRET || 'audio-digital-secret-key-2024',
+      { expiresIn: process.env.JWT_EXPIRE || '30d' }
+    );
+
+    res.status(201).json({
+      message: 'Account created successfully',
+      token,
+      user: {
+        id: result.rows[0].id,
+        name: result.rows[0].name,
+        email: result.rows[0].email,
+        role: result.rows[0].role
+      }
+    });
+  } catch (error) {
+    console.error('Registration error:', error);
+    res.status(500).json({ message: 'Server error during registration.' });
+  }
+});
+
+// Login
+router.post('/login', async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+      return res.status(400).json({ message: 'Email and password are required.' });
+    }
+
+    const result = await global.pool.query(
+      'SELECT * FROM users WHERE email = $1',
+      [email]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(401).json({ message: 'Invalid credentials.' });
+    }
+
+    const user = new User(result.rows[0]);
+    const isMatch = await user.comparePassword(password);
+
+    if (!isMatch) {
+      return res.status(401).json({ message: 'Invalid credentials.' });
+    }
+
+    if (result.rows[0].is_active === false) {
+      return res.status(403).json({ message: 'Аккаунт заблокирован.' });
+    }
+
+    const token = jwt.sign(
+      { id: user.id, role: user.role, name: user.name },
+      process.env.JWT_SECRET || 'audio-digital-secret-key-2024',
+      { expiresIn: process.env.JWT_EXPIRE || '30d' }
+    );
+
+    res.json({
+      message: 'Logged in successfully',
+      token,
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role
+      }
+    });
+  } catch (error) {
+    console.error('Login error:', error);
+    res.status(500).json({ message: 'Server error during login.' });
+  }
+});
+
+// Forgot password
+router.post('/forgot-password', async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({ message: 'Email is required.' });
+    }
+
+    const result = await global.pool.query(
+      'SELECT * FROM users WHERE email = $1',
+      [email]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'User not found.' });
+    }
+
+    // Generate reset token
+    const user = new User(result.rows[0]);
+    const resetToken = crypto.randomBytes(32).toString('hex');
+
+    // Store reset token with expiry
+    await global.pool.query(
+      'UPDATE users SET reset_token = $1, reset_token_expires = $2 WHERE id = $3',
+      [resetToken, new Date(Date.now() + 3600000), user.id] // 1 hour expiry
+    );
+
+    // In a real app, send email with reset link
+    res.json({
+      message: 'Password reset link sent to your email',
+      resetToken // Remove this in production, just for demo
+    });
+  } catch (error) {
+    console.error('Forgot password error:', error);
+    res.status(500).json({ message: 'Server error.' });
+  }
+});
+
+// Reset password
+router.post('/reset-password/:token', async (req, res) => {
+  try {
+    const { token } = req.params;
+    const { password } = req.body;
+
+    if (!password) {
+      return res.status(400).json({ message: 'New password is required.' });
+    }
+
+    // Find user with valid reset token
+    const result = await global.pool.query(
+      'SELECT * FROM users WHERE reset_token = $1 AND reset_token_expires > NOW()',
+      [token]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(400).json({ message: 'Invalid or expired reset token.' });
+    }
+
+    const user = new User(result.rows[0]);
+    await user.hashPasswordWithNewPassword(password);
+
+    await global.pool.query(
+      'UPDATE users SET password = $1, reset_token = NULL, reset_token_expires = NULL WHERE id = $2',
+      [user.password, user.id]
+    );
+
+    res.json({ message: 'Password has been reset successfully.' });
+  } catch (error) {
+    console.error('Reset password error:', error);
+    res.status(500).json({ message: 'Server error.' });
+  }
+});
+
+module.exports = router;
