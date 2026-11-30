@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Release = require('../models/Release');
-const auth = require('../middleware/auth');
+const { auth } = require('../middleware/auth');
 const authorize = require('../middleware/auth').authorize;
 
 // Get all releases (public, with filtering)
