@@ -8,10 +8,11 @@ router.get('/pending', auth, authorize('MODERATOR', 'ADMINISTRATOR'), async (req
   try {
     const result = await global.pool.query(
       `SELECT r.id, r.title, r.artist_id, r.artist_name, r.genre, r.type, r.release_date, r.status, r.created_at,
+              r.is_fast_track, r.fast_track_paid_at,
               u.name as artist, u.email as artist_email
        FROM releases r JOIN users u ON r.artist_id = u.id
        WHERE r.status IN ('Pending', 'In Review')
-       ORDER BY r.created_at ASC`
+       ORDER BY r.is_fast_track DESC, r.created_at ASC`
     );
 
     res.json({ releases: result.rows });

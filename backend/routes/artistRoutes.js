@@ -79,7 +79,7 @@ router.put('/profile', auth, upload.uploadAvatar, handleUploadError, async (req,
 router.get('/releases', auth, async (req, res) => {
   try {
     const result = await global.pool.query(
-      'SELECT id, title, artist_name, type, genre, status, release_date, description, label, catalog_number, file_url, cover_url, moderator_comment, views, likes, created_at FROM releases WHERE artist_id = $1 ORDER BY created_at DESC',
+      'SELECT id, title, artist_name, type, genre, status, release_date, description, label, catalog_number, file_url, cover_url, moderator_comment, is_fast_track, fast_track_paid_at, views, likes, created_at FROM releases WHERE artist_id = $1 ORDER BY created_at DESC',
       [req.user.id]
     );
 
@@ -168,6 +168,72 @@ router.post('/releases/:id/submit', auth, async (req, res) => {
     res.json({ message: 'Релиз отправлен на модерацию', release: result.rows[0] });
   } catch (error) {
     console.error('Ошибка отправки на модерацию:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
+// Мои заказы Fast Track
+router.get('/fast-track/orders', auth, async (req, res) => {
+  try {
+    const result = await global.pool.query(
+      `SELECT ft.id, ft.amount, ft.status, ft.created_at, ft.paid_at,
+              r.id as release_id, r.title as release_title, r.is_fast_track
+       FROM fast_track_orders ft JOIN releases r ON ft.release_id = r.id
+       WHERE ft.user_id = $1 ORDER BY ft.created_at DESC`,
+      [req.user.id]
+    );
+    res.json({ orders: result.rows });
+  } catch (error) {
+    console.error('Ошибка загрузки заказов Fast Track:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
+// Купить Fast Track (заказ на 500 ₽, приоритетная проверка 2 дня)
+router.post('/releases/:id/fast-track', auth, async (req, res) => {
+  try {
+    const release = await global.pool.query(
+      'SELECT id, title, artist_id, status FROM releases WHERE id = $1 AND artist_id = $2',
+      [req.params.id, req.user.id]
+    );
+
+    if (release.rows.length === 0) {
+      return res.status(404).json({ message: 'Релиз не найден.' });
+    }
+
+    if (!['Pending', 'In Review'].includes(release.rows[0].status)) {
+      return res.status(400).json({ message: 'Fast Track доступен только для релизов на модерации.' });
+    }
+
+    const active = await global.pool.query(
+      `SELECT id FROM fast_track_orders WHERE release_id = $1 AND status IN ('awaiting_payment', 'paid')`,
+      [req.params.id]
+    );
+
+    if (active.rows.length > 0) {
+      return res.status(409).json({ message: 'Fast Track уже оформлен для этого релиза.' });
+    }
+
+    const result = await global.pool.query(
+      `INSERT INTO fast_track_orders (id, release_id, user_id, amount, status)
+       VALUES ($1, $2, $3, 500.00, 'awaiting_payment') RETURNING *`,
+      [global.uuidv4(), req.params.id, req.user.id]
+    );
+
+    await global.pool.query(
+      `INSERT INTO notifications (id, user_id, title, message, type, release_id)
+       VALUES ($1, $2, $3, $4, 'info', $5)`,
+      [global.uuidv4(), req.user.id, 'Заказ Fast Track создан',
+       `Заказ на приоритетную проверку релиза "${release.rows[0].title}" (500 ₽) создан. Ожидается подтверждение оплаты администратором.`,
+       req.params.id]
+    );
+
+    res.status(201).json({
+      message: 'Заказ Fast Track создан. Стоимость 500 ₽, приоритетная проверка в течение 2 дней после подтверждения оплаты.',
+      order: result.rows[0]
+    });
+  } catch (error) {
+    console.error('Ошибка оформления Fast Track:', error);
     res.status(500).json({ message: 'Ошибка сервера.' });
   }
 });

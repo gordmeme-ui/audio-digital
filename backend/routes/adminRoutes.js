@@ -142,7 +142,7 @@ router.post('/staff', auth, authorize('ADMINISTRATOR'), async (req, res) => {
 router.get('/releases', auth, authorize('ADMINISTRATOR'), async (req, res) => {
   try {
     const { status } = req.query;
-    let query = 'SELECT r.*, u.name as artist, u.email as artist_email FROM releases r JOIN users u ON r.artist_id = u.id';
+    let query = 'SELECT r.*, r.is_fast_track, u.name as artist, u.email as artist_email FROM releases r JOIN users u ON r.artist_id = u.id';
     const params = [];
 
     if (status) {
@@ -280,6 +280,91 @@ router.get('/logs', auth, authorize('ADMINISTRATOR'), async (req, res) => {
     res.json({ logs: result.rows, total: count.rows[0].total });
   } catch (error) {
     console.error('Ошибка:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
+// ========== FAST TRACK ==========
+router.get('/fast-track/orders', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+  try {
+    const result = await global.pool.query(
+      `SELECT ft.id, ft.amount, ft.status, ft.created_at, ft.paid_at,
+              u.name as artist, u.email as artist_email,
+              r.id as release_id, r.title as release_title, r.status as release_status
+       FROM fast_track_orders ft
+       JOIN users u ON ft.user_id = u.id
+       JOIN releases r ON ft.release_id = r.id
+       ORDER BY ft.created_at DESC`
+    );
+    res.json({ orders: result.rows });
+  } catch (error) {
+    console.error('Ошибка загрузки заказов Fast Track:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
+// Подтвердить оплату: релиз становится приоритетным, отсчёт 2 дней
+router.post('/fast-track/:id/confirm', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+  try {
+    const result = await global.pool.query(
+      `UPDATE fast_track_orders SET status = 'paid', admin_id = $1, paid_at = NOW()
+       WHERE id = $2 AND status = 'awaiting_payment' RETURNING *`,
+      [req.user.id, req.params.id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'Заказ не найден или уже обработан.' });
+    }
+
+    const order = result.rows[0];
+
+    await global.pool.query(
+      'UPDATE releases SET is_fast_track = TRUE, fast_track_paid_at = NOW(), updated_at = NOW() WHERE id = $1',
+      [order.release_id]
+    );
+
+    const rel = await global.pool.query('SELECT title, artist_id FROM releases WHERE id = $1', [order.release_id]);
+
+    await global.pool.query(
+      `INSERT INTO notifications (id, user_id, title, message, type, release_id)
+       VALUES ($1, $2, $3, $4, 'success', $5)`,
+      [global.uuidv4(), order.user_id, 'Fast Track активен',
+       `Оплата 500 ₽ подтверждена. Релиз "${rel.rows[0].title}" проверяется приоритетно — срок до 2 дней.`,
+       order.release_id]
+    );
+
+    await logAction(req.user.id, `Fast Track подтверждён: ${rel.rows[0].title}`, order.release_id, 'release');
+
+    res.json({ message: 'Оплата подтверждена. Релиз получил приоритет.', order });
+  } catch (error) {
+    console.error('Ошибка подтверждения Fast Track:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
+// Отменить заказ
+router.post('/fast-track/:id/cancel', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+  try {
+    const result = await global.pool.query(
+      `UPDATE fast_track_orders SET status = 'cancelled', admin_id = $1
+       WHERE id = $2 AND status = 'awaiting_payment' RETURNING *`,
+      [req.user.id, req.params.id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'Заказ не найден или уже обработан.' });
+    }
+
+    await global.pool.query(
+      `INSERT INTO notifications (id, user_id, title, message, type, release_id)
+       VALUES ($1, $2, $3, $4, 'info', $5)`,
+      [global.uuidv4(), result.rows[0].user_id, 'Заказ Fast Track отменён',
+       'Ваш заказ на приоритетную проверку отменён. Средства не списаны.', result.rows[0].release_id]
+    );
+
+    res.json({ message: 'Заказ отменён.' });
+  } catch (error) {
+    console.error('Ошибка отмены Fast Track:', error);
     res.status(500).json({ message: 'Ошибка сервера.' });
   }
 });

@@ -237,6 +237,28 @@
 .status-Rejected { background: rgba(211,47,47,0.2); color: #ff4757; }
 .status-Delivered { background: rgba(156,39,176,0.2); color: #ce93d8; }
 
+.badge-fasttrack {
+  background: linear-gradient(135deg, rgba(255,193,7,0.25), rgba(211,47,47,0.25));
+  color: #ffd54f;
+  border: 1px solid rgba(255,193,7,0.4);
+}
+
+.btn-fasttrack {
+  border-color: #ffc107;
+  color: #ffc107;
+  font-weight: 700;
+}
+
+.btn-fasttrack:hover {
+  background: #ffc107;
+  color: #0a0f0c;
+  border-color: #ffc107;
+}
+
+.red-badge {
+  background: var(--red-primary);
+}
+
 .release-actions {
   display: flex;
   gap: 8px;

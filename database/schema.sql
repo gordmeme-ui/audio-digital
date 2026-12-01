@@ -57,6 +57,28 @@ CREATE TABLE IF NOT EXISTS releases (
   reviewed_at TIMESTAMP
 );
 
+-- Fast Track: колонки добавляются и на существующей базе
+ALTER TABLE releases ADD COLUMN IF NOT EXISTS is_fast_track BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE releases ADD COLUMN IF NOT EXISTS fast_track_paid_at TIMESTAMP;
+
+-- Заказы на ускоренную проверку (500 ₽, приоритет, 2 дня)
+CREATE TABLE IF NOT EXISTS fast_track_orders (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  release_id UUID NOT NULL REFERENCES releases(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  amount NUMERIC(10,2) NOT NULL DEFAULT 500.00,
+  status VARCHAR(50) NOT NULL DEFAULT 'awaiting_payment'
+    CHECK (status IN ('awaiting_payment', 'paid', 'cancelled')),
+  admin_id UUID REFERENCES users(id),
+  created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  paid_at TIMESTAMP
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_fast_track_one_active
+  ON fast_track_orders(release_id) WHERE status IN ('awaiting_payment', 'paid');
+
+CREATE INDEX IF NOT EXISTS idx_fast_track_status ON fast_track_orders(status);
+
 -- Таблица треков
 CREATE TABLE IF NOT EXISTS tracks (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -123,7 +145,9 @@ INSERT INTO settings (key, value) VALUES
   ('site_name', '"AUDIO DIGITAL"'),
   ('site_description', '"Музыкальный дистрибьютор"'),
   ('moderation_enabled', 'true'),
-  ('auto_approve', 'false')
+  ('auto_approve', 'false'),
+  ('fast_track_price', '500'),
+  ('fast_track_sla_days', '2')
 ON CONFLICT (key) DO NOTHING;
 
 -- Создание администратора по умолчанию (пароль: admin12345)

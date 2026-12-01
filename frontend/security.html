@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Безопасность — AUDIO DIGITAL</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .legal { max-width: 800px; margin: 0 auto; padding: 130px 5% 80px; }
+    .legal h1 { font-size: 36px; margin-bottom: 30px; }
+    .legal h2 { font-size: 22px; margin: 30px 0 12px; color: var(--green-light); }
+    .legal p, .legal li { color: var(--text-muted); line-height: 1.8; }
+    .legal ul { padding-left: 22px; }
+    .legal a { color: var(--green-accent); }
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <a href="/" class="logo"><img src="/assets/logo.png" alt="AUDIO DIGITAL"></a>
+    <nav class="nav-links"><a href="/">Главная</a><a href="/privacy.html">Конфиденциальность</a></nav>
+    <div class="auth-buttons"><a href="/auth.html?mode=login" class="btn-login">Вход</a></div>
+  </header>
+
+  <main class="legal">
+    <h1>Безопасность платформы</h1>
+
+    <h2>1. Авторизация</h2>
+    <p>Доступ к личному кабинету и админ-панели осуществляется по JWT-токену. Токен выдаётся только после проверки email и пароля.</p>
+
+    <h2>2. Роли и права</h2>
+    <ul>
+      <li><strong>ARTIST</strong> — управление своими релизами и профилем;</li>
+      <li><strong>MODERATOR</strong> — проверка релизов;</li>
+      <li><strong>ADMINISTRATOR</strong> — полный доступ к платформе.</li>
+    </ul>
+    <p>Права проверяются на сервере на каждый запрос. При обычной регистрации всегда создаётся только роль ARTIST.</p>
+
+    <h2>3. Хранение паролей</h2>
+    <p>Пароли хэшируются алгоритмом bcrypt с солью. В базе данных хранится только хэш.</p>
+
+    <h2>4. Загрузка файлов</h2>
+    <p>Проверяются тип MIME, расширение и размер файла. Имена файлов генерируются случайным образом.</p>
+
+    <h2>5. Журнал действий</h2>
+    <p>Действия администраторов и модераторов фиксируются в журнале и доступны администратору.</p>
+
+    <h2>6. Сообщить о проблеме</h2>
+    <p>Если вы обнаружили уязвимость, напишите на <a href="mailto:AUDIODIGITALAD@GMAIL.COM">AUDIODIGITALAD@GMAIL.COM</a>.</p>
+  </main>
+</body>
+</html>

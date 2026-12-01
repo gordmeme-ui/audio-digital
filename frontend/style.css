@@ -83,6 +83,25 @@ body {
   -webkit-text-fill-color: var(--red-accent);
 }
 
+.logo img {
+  height: 44px;
+  width: auto;
+  display: block;
+  border-radius: 6px;
+  transition: var(--transition);
+}
+
+.logo:hover img {
+  transform: scale(1.04);
+}
+
+.logo-footer img {
+  height: 40px;
+  width: auto;
+  display: block;
+  border-radius: 6px;
+}
+
 .nav-links {
   display: flex;
   gap: 30px;
@@ -178,6 +197,15 @@ body {
 .hero-content {
   max-width: 800px;
   animation: fadeInUp 0.8s ease;
+}
+
+.hero-logo {
+  height: 150px;
+  width: auto;
+  margin: 0 auto 30px;
+  display: block;
+  filter: drop-shadow(0 0 30px rgba(46, 204, 113, 0.25));
+  animation: float 5s ease-in-out infinite;
 }
 
 .hero h1 {

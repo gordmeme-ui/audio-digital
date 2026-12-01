@@ -55,13 +55,16 @@ app.get('/health', (req, res) => {
   res.json({ status: 'OK', message: 'AUDIO DIGITAL API is running' });
 });
 
-// Serve static files in production
-if (process.env.NODE_ENV === 'production') {
-  app.use(express.static(path.join(__dirname, '../frontend')));
-  app.get('/{*splat}', (req, res) => {
-    res.sendFile(path.resolve(__dirname, '../frontend', 'index.html'));
-  });
-}
+// Раздача фронтенда (работает и в разработке, и в продакшене)
+app.use(express.static(path.join(__dirname, '../frontend')));
+
+// SPA-fallback: любые не-API пути отдают главную страницу
+app.get('/{*splat}', (req, res, next) => {
+  if (req.path.startsWith('/api/') || req.path.startsWith('/uploads/')) {
+    return next();
+  }
+  res.sendFile(path.resolve(__dirname, '../frontend', 'index.html'));
+});
 
 const PORT = process.env.PORT || 5000;
 

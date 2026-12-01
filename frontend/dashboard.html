@@ -9,7 +9,7 @@
 </head>
 <body>
   <header class="navbar">
-    <div class="logo"><span>▭</span>AUDIO DIGITAL</div>
+    <a href="/" class="logo"><img src="/assets/logo.png" alt="AUDIO DIGITAL"></a>
     <nav class="nav-links">
       <a href="/">Главная</a>
       <a href="#" id="nav-releases">Мои релизы</a>
@@ -28,6 +28,7 @@
         <button class="menu-item active" data-section="overview">📊 Обзор</button>
         <button class="menu-item" data-section="releases">🎵 Мои релизы</button>
         <button class="menu-item" data-section="new-release">➕ Создать релиз</button>
+        <button class="menu-item" data-section="fasttrack">⚡ Fast Track <span class="badge red-badge">500 ₽</span></button>
         <button class="menu-item" data-section="profile">👤 Профиль</button>
         <button class="menu-item" data-section="notifications">🔔 Уведомления <span class="badge" id="notif-badge">0</span></button>
       </div>
@@ -157,6 +158,28 @@
           </div>
         </form>
         <div id="release-message" class="auth-message"></div>
+      </section>
+
+      <!-- Fast Track -->
+      <section id="section-fasttrack" class="dash-section">
+        <h1>⚡ Fast Track — приоритетная проверка</h1>
+        <div class="info-box" style="margin-bottom:24px;">
+          <p><strong>Стоимость: 500 ₽.</strong> Релиз поднимается в начало очереди модератора и проверяется в течение <strong>2 дней</strong> после подтверждения оплаты.</p>
+          <p style="margin-top:8px;color:var(--text-muted);">Оплата: напишите в Telegram <strong>@HTALINDJ</strong>, приложите платёж и скопируйте сообщение ниже. Администратор подтвердит заказ в панели.</p>
+        </div>
+        <div class="release-form" style="margin-bottom:24px;">
+          <h3>Мои заказы</h3>
+          <div id="fasttrack-orders" class="releases-list"></div>
+        </div>
+        <div class="release-form">
+          <h3>Сообщение для @HTALINDJ</h3>
+          <p style="color:var(--text-muted);font-size:14px;margin-bottom:12px;">Скопируйте текст, вставьте в Telegram и приложите скриншот оплаты 500 ₽.</p>
+          <textarea id="tg-message" rows="7" readonly style="width:100%;padding:14px;background:var(--bg-dark);border:1px solid var(--border);border-radius:10px;color:var(--text-primary);font-family:inherit;"></textarea>
+          <div class="form-actions" style="margin-top:14px;">
+            <button type="button" class="btn-primary" id="copy-tg-message">Скопировать сообщение</button>
+          </div>
+        </div>
+        <div id="fasttrack-message" class="auth-message"></div>
       </section>
 
       <!-- Профиль -->

@@ -42,7 +42,8 @@ document.querySelectorAll('.menu-item').forEach(item => {
 
     const loaders = {
       overview: loadOverview, users: loadUsers, releases: loadReleases,
-      staff: loadStaff, news: loadNews, logs: loadLogs, settings: loadSettings
+      fasttrack: loadFastTrack, staff: loadStaff, news: loadNews,
+      logs: loadLogs, settings: loadSettings
     };
     loaders[section]();
   });
@@ -318,6 +319,54 @@ window.saveSetting = async function(key) {
     el.textContent = error.message;
     el.className = 'auth-message error';
   }
+};
+
+// Fast Track
+async function loadFastTrack() {
+  const tbody = document.getElementById('fasttrack-table');
+  tbody.innerHTML = '<tr><td colspan="6">Загрузка...</td></tr>';
+
+  try {
+    const data = await api('/admin/fast-track/orders');
+    tbody.innerHTML = (data.orders || []).length === 0
+      ? '<tr><td colspan="6" style="text-align:center;padding:30px;">Заказов нет</td></tr>'
+      : (data.orders || []).map(o => `
+        <tr>
+          <td>${escapeHtml(o.artist)}<br><span style="color:var(--text-muted);font-size:12px;">${escapeHtml(o.artist_email || '')}</span></td>
+          <td>${escapeHtml(o.release_title)}<br><span style="color:var(--text-muted);font-size:12px;">${o.release_status}</span></td>
+          <td>${o.amount} ₽</td>
+          <td>${o.status === 'paid'
+            ? '<span class="status-badge status-Approved">✅ Оплачен</span>'
+            : o.status === 'cancelled'
+              ? '<span class="status-badge status-Rejected">Отменён</span>'
+              : '<span class="status-badge status-Pending">⏳ Ожидает оплаты</span>'}</td>
+          <td>${new Date(o.created_at).toLocaleDateString('ru-RU')}</td>
+          <td class="actions-cell">
+            ${o.status === 'awaiting_payment' ? `
+              <button class="btn-small" onclick="confirmFastTrack('${o.id}')">Подтвердить</button>
+              <button class="btn-small danger" onclick="cancelFastTrack('${o.id}')">Отменить</button>` : '—'}
+          </td>
+        </tr>`).join('');
+  } catch (error) {
+    tbody.innerHTML = `<tr><td colspan="6">${error.message}</td></tr>`;
+  }
+}
+
+window.confirmFastTrack = async function(id) {
+  if (!confirm('Подтвердить оплату 500 ₽ и включить приоритетную проверку на 2 дня?')) return;
+  try {
+    await api(`/admin/fast-track/${id}/confirm`, { method: 'POST' });
+    alert('Fast Track активирован');
+    loadFastTrack();
+  } catch (error) { alert(error.message); }
+};
+
+window.cancelFastTrack = async function(id) {
+  if (!confirm('Отменить заказ Fast Track?')) return;
+  try {
+    await api(`/admin/fast-track/${id}/cancel`, { method: 'POST' });
+    loadFastTrack();
+  } catch (error) { alert(error.message); }
 };
 
 function escapeHtml(text) {

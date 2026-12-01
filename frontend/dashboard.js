@@ -63,6 +63,7 @@ document.querySelectorAll('.menu-item').forEach(item => {
 
     if (section === 'releases') loadReleases();
     if (section === 'notifications') loadNotifications();
+    if (section === 'fasttrack') loadFastTrack();
   });
 });
 
@@ -103,8 +104,13 @@ async function loadReleases() {
   container.innerHTML = '<div class="empty-state">Загрузка...</div>';
 
   try {
-    const data = await api('/artists/releases');
+    const [data, ordersData] = await Promise.all([
+      api('/artists/releases'),
+      api('/artists/fast-track/orders')
+    ]);
     const releases = data.releases || [];
+    const orders = ordersData.orders || [];
+    const activeOrder = (releaseId) => orders.find(o => o.release_id === releaseId && ['awaiting_payment', 'paid'].includes(o.status));
 
     if (releases.length === 0) {
       container.innerHTML = `
@@ -116,7 +122,9 @@ async function loadReleases() {
       return;
     }
 
-    container.innerHTML = releases.map(r => `
+    container.innerHTML = releases.map(r => {
+      const order = activeOrder(r.id);
+      return `
       <div class="release-item">
         ${r.cover_url
           ? `<img src="${r.cover_url}" class="release-cover" alt="Обложка">`
@@ -128,15 +136,19 @@ async function loadReleases() {
             <span class="status-badge status-${r.status.replace(' ', '\\ ')}">${r.status}</span>
             <span class="status-badge">${r.type}</span>
             <span class="status-badge">${r.genre || 'Жанр не указан'}</span>
+            ${r.is_fast_track ? '<span class="status-badge badge-fasttrack">⚡ FAST TRACK</span>' : ''}
+            ${order && order.status === 'awaiting_payment' ? '<span class="status-badge status-Pending">⏳ Ожидает оплаты</span>' : ''}
             ${r.moderator_comment ? `<span style="color:#ff4757;font-size:12px;">💬 ${escapeHtml(r.moderator_comment)}</span>` : ''}
           </div>
         </div>
         <div class="release-actions">
           <button class="btn-small" onclick="viewRelease('${r.id}')">Открыть</button>
+          ${['Pending', 'In Review'].includes(r.status) && !order
+            ? `<button class="btn-small btn-fasttrack" onclick="buyFastTrack('${r.id}')">⚡ 500 ₽</button>` : ''}
           <button class="btn-small danger" onclick="submitForModeration('${r.id}')">На модерацию</button>
         </div>
-      </div>
-    `).join('');
+      </div>`;
+    }).join('');
   } catch (error) {
     container.innerHTML = `<div class="empty-state">${error.message}</div>`;
   }
@@ -350,6 +362,73 @@ async function loadNotifications() {
     console.error('Ошибка загрузки уведомлений:', error);
   }
 }
+
+// Fast Track
+async function loadFastTrack() {
+  const container = document.getElementById('fasttrack-orders');
+  const area = document.getElementById('tg-message');
+  container.innerHTML = '<div class="empty-state">Загрузка...</div>';
+
+  try {
+    const [ordersData, releasesData] = await Promise.all([
+      api('/artists/fast-track/orders'),
+      api('/artists/releases')
+    ]);
+
+    const orders = ordersData.orders || [];
+    const releases = releasesData.releases || [];
+
+    container.innerHTML = orders.length === 0
+      ? '<div class="empty-state"><h3>Заказов нет</h3><p>Выберите релиз на модерации и нажмите «⚡ 500 ₽» в списке релизов</p></div>'
+      : orders.map(o => `
+        <div class="release-item">
+          <div class="release-info">
+            <h3>${escapeHtml(o.release_title)}</h3>
+            <p>${o.amount} ₽ · ${new Date(o.created_at).toLocaleString('ru-RU')}</p>
+            <div class="release-meta">
+              <span class="status-badge ${o.status === 'paid' ? 'status-Approved' : o.status === 'cancelled' ? 'status-Rejected' : 'status-Pending'}">
+                ${o.status === 'paid' ? '✅ Оплачен — приоритет 2 дня' : o.status === 'awaiting_payment' ? '⏳ Ожидает оплаты' : 'Отменён'}
+              </span>
+            </div>
+          </div>
+        </div>`).join('');
+
+    const target = releases.find(r => ['Pending', 'In Review'].includes(r.status));
+    area.value = `Здравствуйте! Хочу купить Fast Track за 500 ₽.
+
+Исполнитель: ${user.name || ''}
+Релиз: ${target ? escapeHtml(target.title) : 'УКАЖИТЕ НАЗВАНИЕ РЕЛИЗА'}
+ID релиза: ${target ? target.id : 'УКАЖИТЕ ID'}
+UPC: 5064002511990
+
+Прошу подтвердить оплату и включить приоритетную проверку в течение 2 дней. Скриншот оплаты прикладываю.`;
+  } catch (error) {
+    container.innerHTML = `<div class="empty-state">${error.message}</div>`;
+  }
+}
+
+window.buyFastTrack = async function(id) {
+  if (!confirm('Оформить Fast Track за 500 ₽? Приоритетная проверка — 2 дня после подтверждения оплаты.')) return;
+
+  try {
+    const data = await api(`/artists/releases/${id}/fast-track`, { method: 'POST' });
+    showMessage('fasttrack-message', 'Заказ создан. Напишите в @HTALINDJ и приложите оплату 500 ₽.', 'success');
+    loadReleases();
+  } catch (error) {
+    alert(error.message);
+  }
+};
+
+document.getElementById('copy-tg-message').addEventListener('click', async () => {
+  const text = document.getElementById('tg-message').value;
+  try {
+    await navigator.clipboard.writeText(text);
+    showMessage('fasttrack-message', 'Сообщение скопировано — вставьте в Telegram @HTALINDJ', 'success');
+  } catch (error) {
+    document.getElementById('tg-message').select();
+    showMessage('fasttrack-message', 'Выделите текст и скопируйте вручную', 'error');
+  }
+});
 
 function escapeHtml(text) {
   if (!text) return '';
