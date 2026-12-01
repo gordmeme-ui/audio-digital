@@ -371,13 +371,8 @@ async function loadFastTrack() {
   container.innerHTML = '<div class="empty-state">Загрузка...</div>';
 
   try {
-    const [ordersData, releasesData] = await Promise.all([
-      api('/artists/fast-track/orders'),
-      api('/artists/releases')
-    ]);
-
+    const ordersData = await api('/artists/fast-track/orders');
     const orders = ordersData.orders || [];
-    const releases = releasesData.releases || [];
 
     container.innerHTML = orders.length === 0
       ? '<div class="empty-state"><h3>Заказов нет</h3><p>Выберите релиз на модерации и нажмите «⚡ 500 ₽» в списке релизов</p></div>'
@@ -394,13 +389,7 @@ async function loadFastTrack() {
           </div>
         </div>`).join('');
 
-    const target = releases.find(r => ['Pending', 'In Review'].includes(r.status));
     area.value = `Здравствуйте! Хочу купить Fast Track за 500 ₽.
-
-Исполнитель: ${user.name || ''}
-Релиз: ${target ? escapeHtml(target.title) : 'УКАЖИТЕ НАЗВАНИЕ РЕЛИЗА'}
-ID релиза: ${target ? target.id : 'УКАЖИТЕ ID'}
-UPC: 5064002511990
 
 Прошу подтвердить оплату и включить приоритетную проверку в течение 2 дней. Скриншот оплаты прикладываю.`;
   } catch (error) {
