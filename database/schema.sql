@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
   name VARCHAR(255) NOT NULL,
   email VARCHAR(255) UNIQUE NOT NULL,
   password VARCHAR(255) NOT NULL,
-  role VARCHAR(50) NOT NULL DEFAULT 'ARTIST' CHECK (role IN ('ARTIST', 'MODERATOR', 'ADMINISTRATOR')),
+  role VARCHAR(50) NOT NULL DEFAULT 'ARTIST' CHECK (role IN ('ARTIST', 'MODERATOR', 'ADMINISTRATOR', 'OWNER')),
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   is_approved BOOLEAN NOT NULL DEFAULT FALSE,
   is_email_verified BOOLEAN NOT NULL DEFAULT FALSE,
@@ -60,7 +60,21 @@ CREATE TABLE IF NOT EXISTS releases (
 
 -- Одобрение пользователей добавляется и на существующей базе
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_approved BOOLEAN NOT NULL DEFAULT FALSE;
-UPDATE users SET is_approved = TRUE WHERE role IN ('ADMINISTRATOR', 'MODERATOR');
+UPDATE users SET is_approved = TRUE WHERE role IN ('OWNER', 'ADMINISTRATOR', 'MODERATOR');
+UPDATE users SET role = 'OWNER' WHERE email = 'AUDIODIGITALAD@GMAIL.COM' AND role = 'ADMINISTRATOR';
+
+-- История изменений статусов релизов
+CREATE TABLE IF NOT EXISTS release_history (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  release_id UUID NOT NULL REFERENCES releases(id) ON DELETE CASCADE,
+  from_status VARCHAR(50),
+  to_status VARCHAR(50) NOT NULL,
+  comment TEXT,
+  changed_by UUID REFERENCES users(id),
+  created_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_release_history_release ON release_history(release_id, created_at DESC);
 
 -- Fast Track: колонки добавляются и на существующей базе
 ALTER TABLE releases ADD COLUMN IF NOT EXISTS is_fast_track BOOLEAN NOT NULL DEFAULT FALSE;
@@ -157,14 +171,14 @@ INSERT INTO settings (key, value) VALUES
   ('fast_track_sla_days', '2')
 ON CONFLICT (key) DO NOTHING;
 
--- Создание администратора по умолчанию (пароль: admin12345)
+-- Создание владельца платформы (пароль: AD2241690)
 INSERT INTO users (id, name, email, password, role, is_email_verified, is_approved) 
 VALUES (
   uuid_generate_v4(),
   'Администратор',
   'AUDIODIGITALAD@GMAIL.COM',
   '$2b$12$scIjnB5l7zAlp15mEIoKC.cwVSec0FlQtTVGQ1kQ3.QG.U.77SCea',
-  'ADMINISTRATOR',
+  'OWNER',
   TRUE,
   TRUE
 ) ON CONFLICT (email) DO NOTHING;

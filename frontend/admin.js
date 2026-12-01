@@ -5,6 +5,9 @@ const token = localStorage.getItem('token');
 const user = JSON.parse(localStorage.getItem('user') || '{}');
 
 if (!token) window.location.href = '/auth.html';
+if (user.role && !['OWNER', 'ADMINISTRATOR'].includes(user.role)) {
+  window.location.href = '/dashboard.html';
+}
 
 const headers = { 'Authorization': `Bearer ${token}` };
 
@@ -61,8 +64,8 @@ async function loadOverview() {
       <div class="stat-card"><div class="stat-icon blue">📰</div><div><span class="stat-number">${data.newsCount}</span><span class="stat-label">Новостей</span></div></div>
     `;
 
-    const roles = data.users.map(r => `${r.role}: ${r.count}`).join(' · ');
-    const statuses = data.releases.map(r => `${r.status}: ${r.count}`).join(' · ');
+    const roles = data.users.map(r => `${roleLabel(r.role)}: ${r.count}`).join(' · ');
+    const statuses = data.releases.map(r => `${statusLabel(r.status)}: ${r.count}`).join(' · ');
 
     document.getElementById('detailed-stats').innerHTML = `
       <h3>Детализация</h3>
@@ -83,7 +86,7 @@ async function loadUsers() {
       <tr>
         <td>${escapeHtml(u.name)}</td>
         <td>${escapeHtml(u.email)}</td>
-        <td><span class="status-badge">${u.role}</span></td>
+        <td><span class="status-badge">${roleLabel(u.role)}</span></td>
         <td>
           ${u.is_approved === false ? '<span class="status-badge status-Pending">⏳ Ожидает одобрения</span>' : '<span class="status-badge status-Approved">✅ Одобрен</span>'}
           ${u.is_active === false ? '<br><span class="status-badge status-Rejected">Заблокирован</span>' : ''}
@@ -92,9 +95,10 @@ async function loadUsers() {
         <td class="actions-cell">
           ${u.is_approved === false ? `<button class="btn-small" onclick="approveUser('${u.id}', true)">Одобрить</button><button class="btn-small danger" onclick="approveUser('${u.id}', false)">Отклонить</button>` : ''}
           <select onchange="changeRole('${u.id}', this.value)" class="filter-select" style="padding:6px 10px;font-size:12px;">
-            <option value="ARTIST" ${u.role === 'ARTIST' ? 'selected' : ''}>ARTIST</option>
-            <option value="MODERATOR" ${u.role === 'MODERATOR' ? 'selected' : ''}>MODERATOR</option>
-            <option value="ADMINISTRATOR" ${u.role === 'ADMINISTRATOR' ? 'selected' : ''}>ADMIN</option>
+            <option value="ARTIST" ${u.role === 'ARTIST' ? 'selected' : ''}>Артист</option>
+            <option value="MODERATOR" ${u.role === 'MODERATOR' ? 'selected' : ''}>Модератор</option>
+            <option value="ADMINISTRATOR" ${u.role === 'ADMINISTRATOR' ? 'selected' : ''}>Админ</option>
+            <option value="OWNER" ${u.role === 'OWNER' ? 'selected' : ''}>Владелец</option>
           </select>
           <button class="btn-small" onclick="editCredentials('${u.id}')">Email/пароль</button>
           <button class="btn-small" onclick="toggleBlock('${u.id}', ${!u.is_active})">${u.is_active ? 'Блок' : 'Разблок'}</button>
@@ -193,7 +197,7 @@ async function loadReleases() {
             <h3>${escapeHtml(r.title)}</h3>
             <p>${escapeHtml(r.artist || r.artist_name || '')} · ${escapeHtml(r.artist_email || '')}</p>
             <div class="release-meta">
-              <span class="status-badge status-${r.status.replace(' ', '\\ ')}">${r.status}</span>
+              <span class="status-badge ${statusCssClass(r.status)}">${statusLabel(r.status)}</span>
               <span class="status-badge">${r.type}</span>
               ${r.moderator_comment ? `<span style="color:#ff4757;font-size:12px;">💬 ${escapeHtml(r.moderator_comment)}</span>` : ''}
             </div>
@@ -245,12 +249,12 @@ document.getElementById('staff-form').addEventListener('submit', async (e) => {
 async function loadStaff() {
   try {
     const data = await api('/admin/users');
-    const staff = (data.users || []).filter(u => ['MODERATOR', 'ADMINISTRATOR'].includes(u.role));
+    const staff = (data.users || []).filter(u => ['MODERATOR', 'ADMINISTRATOR', 'OWNER'].includes(u.role));
     document.getElementById('staff-list').innerHTML = staff.map(u => `
       <div class="release-item">
         <div class="release-info">
           <h3>${escapeHtml(u.name)}</h3>
-          <p>${escapeHtml(u.email)} · ${u.role}</p>
+          <p>${escapeHtml(u.email)} · ${roleLabel(u.role)}</p>
         </div>
         <div class="release-actions">
           <button class="btn-small" onclick="changeRole('${u.id}', 'ARTIST')">Разжаловать</button>

@@ -5,7 +5,7 @@ const { authorize } = require('../middleware/auth');
 const { sendReleasePost } = require('../services/telegram');
 
 // Получить релизы на модерации
-router.get('/pending', auth, authorize('MODERATOR', 'ADMINISTRATOR'), async (req, res) => {
+router.get('/pending', auth, authorize('OWNER', 'ADMINISTRATOR', 'MODERATOR'), async (req, res) => {
   try {
     const result = await global.pool.query(
       `SELECT r.id, r.title, r.artist_id, r.artist_name, r.genre, r.type, r.release_date, r.status, r.created_at,
@@ -24,7 +24,7 @@ router.get('/pending', auth, authorize('MODERATOR', 'ADMINISTRATOR'), async (req
 });
 
 // Взять релиз на проверку (In Review)
-router.post('/review/:id/start', auth, authorize('MODERATOR', 'ADMINISTRATOR'), async (req, res) => {
+router.post('/review/:id/start', auth, authorize('OWNER', 'ADMINISTRATOR', 'MODERATOR'), async (req, res) => {
   try {
     const result = await global.pool.query(
       `UPDATE releases SET status = 'In Review', moderator_id = $1, updated_at = NOW()
@@ -44,7 +44,7 @@ router.post('/review/:id/start', auth, authorize('MODERATOR', 'ADMINISTRATOR'), 
 });
 
 // Получить релиз для проверки
-router.get('/review/:id', auth, authorize('MODERATOR', 'ADMINISTRATOR'), async (req, res) => {
+router.get('/review/:id', auth, authorize('OWNER', 'ADMINISTRATOR', 'MODERATOR'), async (req, res) => {
   try {
     const result = await global.pool.query(
       `SELECT r.*, u.name as artist, u.email as artist_email
@@ -64,7 +64,7 @@ router.get('/review/:id', auth, authorize('MODERATOR', 'ADMINISTRATOR'), async (
 });
 
 // Модерировать релиз (одобрить/отклонить)
-router.post('/review/:id', auth, authorize('MODERATOR', 'ADMINISTRATOR'), async (req, res) => {
+router.post('/review/:id', auth, authorize('OWNER', 'ADMINISTRATOR', 'MODERATOR'), async (req, res) => {
   try {
     const { action, comment } = req.body;
 
@@ -72,7 +72,14 @@ router.post('/review/:id', auth, authorize('MODERATOR', 'ADMINISTRATOR'), async 
       return res.status(400).json({ message: 'Недопустимое действие.' });
     }
 
+    if (action === 'reject' && (!comment || !String(comment).trim())) {
+      return res.status(400).json({ message: 'Причина отклонения обязательна.' });
+    }
+
     const status = action === 'approve' ? 'Approved' : 'Rejected';
+
+    const previous = await global.pool.query('SELECT status FROM releases WHERE id = $1', [req.params.id]);
+    const fromStatus = previous.rows[0]?.status || null;
 
     const result = await global.pool.query(
       `UPDATE releases SET status = $1, moderator_comment = $2, moderator_id = $3, reviewed_at = NOW(), updated_at = NOW()
@@ -85,6 +92,12 @@ router.post('/review/:id', auth, authorize('MODERATOR', 'ADMINISTRATOR'), async 
     }
 
     const release = result.rows[0];
+
+    await global.pool.query(
+      `INSERT INTO release_history (id, release_id, from_status, to_status, comment, changed_by)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [global.uuidv4(), release.id, fromStatus, status, comment || null, req.user.id]
+    );
 
     // Уведомление артисту
     const isApproved = action === 'approve';
@@ -114,7 +127,7 @@ router.post('/review/:id', auth, authorize('MODERATOR', 'ADMINISTRATOR'), async 
 });
 
 // Доставить релиз (Delivered)
-router.post('/deliver/:id', auth, authorize('MODERATOR', 'ADMINISTRATOR'), async (req, res) => {
+router.post('/deliver/:id', auth, authorize('OWNER', 'ADMINISTRATOR', 'MODERATOR'), async (req, res) => {
   try {
     const result = await global.pool.query(
       `UPDATE releases SET status = 'Delivered', reviewed_at = NOW(), updated_at = NOW()
@@ -125,6 +138,12 @@ router.post('/deliver/:id', auth, authorize('MODERATOR', 'ADMINISTRATOR'), async
     if (result.rows.length === 0) {
       return res.status(404).json({ message: 'Релиз не найден или не одобрен.' });
     }
+
+    await global.pool.query(
+      `INSERT INTO release_history (id, release_id, from_status, to_status, comment, changed_by)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [global.uuidv4(), req.params.id, 'Approved', 'Delivered', null, req.user.id]
+    );
 
     await global.pool.query(
       `INSERT INTO notifications (id, user_id, title, message, type, release_id) VALUES ($1, $2, $3, $4, $5, $6)`,
@@ -147,10 +166,12 @@ router.post('/deliver/:id', auth, authorize('MODERATOR', 'ADMINISTRATOR'), async
 });
 
 // История модерации
-router.get('/history/:id', auth, authorize('MODERATOR', 'ADMINISTRATOR'), async (req, res) => {
+router.get('/history/:id', auth, authorize('OWNER', 'ADMINISTRATOR', 'MODERATOR'), async (req, res) => {
   try {
     const result = await global.pool.query(
-      'SELECT status, moderator_comment, reviewed_at, moderator_id FROM releases WHERE id = $1',
+      `SELECT h.from_status, h.to_status, h.comment, h.created_at, u.name AS changed_by
+       FROM release_history h LEFT JOIN users u ON h.changed_by = u.id
+       WHERE h.release_id = $1 ORDER BY h.created_at DESC`,
       [req.params.id]
     );
     res.json({ history: result.rows });

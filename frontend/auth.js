@@ -114,7 +114,7 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
 
     const role = data.user.role;
     setTimeout(() => {
-      if (role === 'ADMINISTRATOR') {
+      if (role === 'OWNER' || role === 'ADMINISTRATOR') {
         window.location.href = '/admin.html';
       } else if (role === 'MODERATOR') {
         window.location.href = '/moderator.html';

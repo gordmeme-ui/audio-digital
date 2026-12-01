@@ -134,7 +134,7 @@ async function loadReleases() {
           <h3>${escapeHtml(r.title)}</h3>
           <p>${escapeHtml(r.artist_name || '')}</p>
           <div class="release-meta">
-            <span class="status-badge status-${r.status.replace(' ', '\\ ')}">${r.status}</span>
+            <span class="status-badge ${statusCssClass(r.status)}">${statusLabel(r.status)}</span>
             <span class="status-badge">${r.type}</span>
             <span class="status-badge">${r.genre || 'Жанр не указан'}</span>
             ${r.is_fast_track ? '<span class="status-badge badge-fasttrack">⚡ FAST TRACK</span>' : ''}
@@ -159,7 +159,7 @@ window.viewRelease = async function(id) {
   try {
     const data = await api(`/artists/releases/${id}`);
     const r = data.release;
-    alert(`Название: ${r.title}\nТип: ${r.type}\nЖанр: ${r.genre || '-'}\nСтатус: ${r.status}\nДата выхода: ${r.release_date || '-'}\n${r.moderator_comment ? 'Комментарий модератора: ' + r.moderator_comment : ''}`);
+    alert(`Название: ${r.title}\nТип: ${r.type}\nЖанр: ${r.genre || '-'}\nСтатус: ${statusLabel(r.status)}\nДата выхода: ${r.release_date || '-'}\n${r.moderator_comment ? 'Комментарий модератора: ' + r.moderator_comment : ''}`);
   } catch (error) {
     alert(error.message);
   }

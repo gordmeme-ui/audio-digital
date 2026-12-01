@@ -2,11 +2,11 @@ const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcryptjs');
 const { auth } = require('../middleware/auth');
-const { authorize } = require('../middleware/auth');
+const { authorize, isOwner } = require('../middleware/auth');
 const { sendReleasePost } = require('../services/telegram');
 
 // ========== СТАТИСТИКА ==========
-router.get('/dashboard', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+router.get('/dashboard', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, res) => {
   try {
     const userStats = await global.pool.query('SELECT role, COUNT(*)::int as count FROM users GROUP BY role');
     const releaseStats = await global.pool.query('SELECT status, COUNT(*)::int as count FROM releases GROUP BY status');
@@ -30,7 +30,7 @@ router.get('/dashboard', auth, authorize('ADMINISTRATOR'), async (req, res) => {
 });
 
 // ========== ПОЛЬЗОВАТЕЛИ ==========
-router.get('/users', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+router.get('/users', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, res) => {
   try {
     const result = await global.pool.query(
       'SELECT id, name, email, role, is_active, is_approved, is_email_verified, created_at FROM users ORDER BY is_approved ASC, created_at DESC'
@@ -43,7 +43,7 @@ router.get('/users', auth, authorize('ADMINISTRATOR'), async (req, res) => {
 });
 
 // Смена email и/или пароля пользователя
-router.patch('/users/:id/credentials', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+router.patch('/users/:id/credentials', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, res) => {
   try {
     const { email, password } = req.body;
     const fields = [];
@@ -88,7 +88,7 @@ router.patch('/users/:id/credentials', auth, authorize('ADMINISTRATOR'), async (
 });
 
 // Одобрение / отклонение заявки артиста
-router.patch('/users/:id/approve', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+router.patch('/users/:id/approve', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, res) => {
   try {
     const { approved } = req.body;
     const isApproved = approved !== false;
@@ -122,7 +122,7 @@ router.patch('/users/:id/approve', auth, authorize('ADMINISTRATOR'), async (req,
 });
 
 // Блокировка / разблокировка
-router.patch('/users/:id/block', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+router.patch('/users/:id/block', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, res) => {
   try {
     const { isActive } = req.body;
     const result = await global.pool.query(
@@ -142,10 +142,10 @@ router.patch('/users/:id/block', auth, authorize('ADMINISTRATOR'), async (req, r
 });
 
 // Изменение роли
-router.patch('/users/:id/role', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+router.patch('/users/:id/role', auth, isOwner, async (req, res) => {
   try {
     const { role } = req.body;
-    const allowedRoles = ['ARTIST', 'MODERATOR', 'ADMINISTRATOR'];
+    const allowedRoles = ['ARTIST', 'MODERATOR', 'ADMINISTRATOR', 'OWNER'];
 
     if (!allowedRoles.includes(role)) {
       return res.status(400).json({ message: 'Недопустимая роль.' });
@@ -169,7 +169,7 @@ router.patch('/users/:id/role', auth, authorize('ADMINISTRATOR'), async (req, re
 
 // Удаление пользователя
 // Удаление пользователя вместе со ссылками в журнале
-router.delete('/users/:id/force', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+router.delete('/users/:id/force', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, res) => {
   try {
     if (req.params.id === req.user.id) {
       return res.status(400).json({ message: 'Нельзя удалить себя.' });
@@ -193,7 +193,7 @@ router.delete('/users/:id/force', auth, authorize('ADMINISTRATOR'), async (req, 
   }
 });
 
-router.delete('/users/:id', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+router.delete('/users/:id', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, res) => {
   try {
     if (req.params.id === req.user.id) {
       return res.status(400).json({ message: 'Нельзя удалить себя.' });
@@ -211,7 +211,7 @@ router.delete('/users/:id', auth, authorize('ADMINISTRATOR'), async (req, res) =
 });
 
 // Создание модератора/администратора
-router.post('/staff', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+router.post('/staff', auth, isOwner, async (req, res) => {
   try {
     const { name, email, password, role } = req.body;
     const allowedRoles = ['MODERATOR', 'ADMINISTRATOR'];
@@ -246,7 +246,7 @@ router.post('/staff', auth, authorize('ADMINISTRATOR'), async (req, res) => {
 });
 
 // ========== РЕЛИЗЫ ==========
-router.get('/releases', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+router.get('/releases', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, res) => {
   try {
     const { status } = req.query;
     let query = 'SELECT r.*, r.is_fast_track, u.name as artist, u.email as artist_email FROM releases r JOIN users u ON r.artist_id = u.id';
@@ -267,7 +267,7 @@ router.get('/releases', auth, authorize('ADMINISTRATOR'), async (req, res) => {
 });
 
 // Опубликовать релиз в Telegram вручную
-router.post('/releases/:id/telegram', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+router.post('/releases/:id/telegram', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, res) => {
   try {
     const result = await global.pool.query('SELECT * FROM releases WHERE id = $1', [req.params.id]);
 
@@ -294,7 +294,7 @@ router.post('/releases/:id/telegram', auth, authorize('ADMINISTRATOR'), async (r
 });
 
 // Указать ссылку на площадку для поста
-router.patch('/releases/:id/link', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+router.patch('/releases/:id/link', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, res) => {
   try {
     const { url } = req.body;
     const result = await global.pool.query(
@@ -313,7 +313,7 @@ router.patch('/releases/:id/link', auth, authorize('ADMINISTRATOR'), async (req,
   }
 });
 
-router.delete('/releases/:id', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+router.delete('/releases/:id', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, res) => {
   try {
     const result = await global.pool.query('DELETE FROM releases WHERE id = $1 RETURNING id', [req.params.id]);
     if (result.rows.length === 0) return res.status(404).json({ message: 'Релиз не найден.' });
@@ -327,7 +327,7 @@ router.delete('/releases/:id', auth, authorize('ADMINISTRATOR'), async (req, res
 });
 
 // ========== НОВОСТИ ==========
-router.get('/news', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+router.get('/news', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, res) => {
   try {
     const result = await global.pool.query(
       'SELECT n.*, u.name as author FROM news n LEFT JOIN users u ON n.author_id = u.id ORDER BY n.created_at DESC'
@@ -339,7 +339,7 @@ router.get('/news', auth, authorize('ADMINISTRATOR'), async (req, res) => {
   }
 });
 
-router.post('/news', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+router.post('/news', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, res) => {
   try {
     const { title, content, isPublished } = req.body;
     if (!title || !content) {
@@ -359,7 +359,7 @@ router.post('/news', auth, authorize('ADMINISTRATOR'), async (req, res) => {
   }
 });
 
-router.put('/news/:id', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+router.put('/news/:id', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, res) => {
   try {
     const { title, content, isPublished } = req.body;
 
@@ -378,7 +378,7 @@ router.put('/news/:id', auth, authorize('ADMINISTRATOR'), async (req, res) => {
   }
 });
 
-router.delete('/news/:id', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+router.delete('/news/:id', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, res) => {
   try {
     const result = await global.pool.query('DELETE FROM news WHERE id = $1 RETURNING id', [req.params.id]);
     if (result.rows.length === 0) return res.status(404).json({ message: 'Новость не найдена.' });
@@ -392,7 +392,7 @@ router.delete('/news/:id', auth, authorize('ADMINISTRATOR'), async (req, res) =>
 });
 
 // ========== НАСТРОЙКИ ==========
-router.get('/settings', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+router.get('/settings', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, res) => {
   try {
     const result = await global.pool.query('SELECT key, value, updated_at FROM settings ORDER BY key');
     res.json({ settings: result.rows });
@@ -402,7 +402,7 @@ router.get('/settings', auth, authorize('ADMINISTRATOR'), async (req, res) => {
   }
 });
 
-router.put('/settings/:key', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+router.put('/settings/:key', auth, isOwner, async (req, res) => {
   try {
     const { value } = req.body;
 
@@ -421,7 +421,7 @@ router.put('/settings/:key', auth, authorize('ADMINISTRATOR'), async (req, res) 
 });
 
 // ========== ЖУРНАЛ ==========
-router.get('/logs', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+router.get('/logs', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, res) => {
   try {
     const { limit = 100, offset = 0 } = req.query;
     const result = await global.pool.query(
@@ -439,7 +439,7 @@ router.get('/logs', auth, authorize('ADMINISTRATOR'), async (req, res) => {
 });
 
 // ========== FAST TRACK ==========
-router.get('/fast-track/orders', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+router.get('/fast-track/orders', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, res) => {
   try {
     const result = await global.pool.query(
       `SELECT ft.id, ft.amount, ft.status, ft.created_at, ft.paid_at,
@@ -458,7 +458,7 @@ router.get('/fast-track/orders', auth, authorize('ADMINISTRATOR'), async (req, r
 });
 
 // Подтвердить оплату: релиз становится приоритетным, отсчёт 2 дней
-router.post('/fast-track/:id/confirm', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+router.post('/fast-track/:id/confirm', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, res) => {
   try {
     const result = await global.pool.query(
       `UPDATE fast_track_orders SET status = 'paid', admin_id = $1, paid_at = NOW()
@@ -497,7 +497,7 @@ router.post('/fast-track/:id/confirm', auth, authorize('ADMINISTRATOR'), async (
 });
 
 // Отменить заказ
-router.post('/fast-track/:id/cancel', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+router.post('/fast-track/:id/cancel', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, res) => {
   try {
     const result = await global.pool.query(
       `UPDATE fast_track_orders SET status = 'cancelled', admin_id = $1

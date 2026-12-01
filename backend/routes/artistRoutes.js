@@ -4,7 +4,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { auth } = require('../middleware/auth');
 const upload = require('../middleware/upload');
-const { handleUploadError } = require('../middleware/upload');
+const { handleUploadError, validateMagic } = require('../middleware/upload');
 
 // Вспомогательная функция для URL файла
 function fileUrl(req, file) {
@@ -40,7 +40,7 @@ router.get('/profile', auth, async (req, res) => {
 });
 
 // Обновить профиль
-router.put('/profile', auth, upload.uploadAvatar, handleUploadError, async (req, res) => {
+router.put('/profile', auth, upload.uploadAvatar, handleUploadError, validateMagic, async (req, res) => {
   try {
     const { artistName, bio, country, city, label } = req.body;
     const avatarUrl = fileUrl(req, req.file);
@@ -91,7 +91,7 @@ router.get('/releases', auth, async (req, res) => {
 });
 
 // Создать релиз
-router.post('/releases', auth, upload.uploadReleaseFiles, handleUploadError, async (req, res) => {
+router.post('/releases', auth, upload.uploadReleaseFiles, handleUploadError, validateMagic, async (req, res) => {
   try {
     const { title, artistName, type, genre, releaseDate, description, label, catalogNumber, status } = req.body;
 
@@ -158,6 +158,12 @@ router.post('/releases/:id/submit', auth, async (req, res) => {
     if (result.rows.length === 0) {
       return res.status(404).json({ message: 'Релиз не найден.' });
     }
+
+    await global.pool.query(
+      `INSERT INTO release_history (id, release_id, from_status, to_status, comment, changed_by)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [global.uuidv4(), req.params.id, 'Draft', 'Pending', null, req.user.id]
+    );
 
     await global.pool.query(
       'INSERT INTO notifications (id, user_id, title, message, type, release_id) VALUES ($1, $2, $3, $4, $5, $6)',

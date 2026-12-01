@@ -83,6 +83,51 @@ const uploadAvatar = multer({
   }
 }).single('avatar');
 
+// Проверка реального содержимого файла по magic bytes
+function validateMagic(req, res, next) {
+  const files = [];
+  if (req.file) files.push(req.file);
+  if (req.files) {
+    Object.values(req.files).forEach(list => {
+      (Array.isArray(list) ? list : [list]).forEach(f => files.push(f));
+    });
+  }
+
+  for (const file of files) {
+    let header;
+    try {
+      const fd = fs.openSync(file.path, 'r');
+      header = Buffer.alloc(12);
+      fs.readSync(fd, header, 0, 12, 0);
+      fs.closeSync(fd);
+    } catch (error) {
+      return res.status(400).json({ message: 'Не удалось прочитать загруженный файл.' });
+    }
+
+    const ext = path.extname(file.filename || file.originalname).toLowerCase();
+    let valid = false;
+
+    if (ext === '.png') {
+      valid = header.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]));
+    } else if (ext === '.jpg' || ext === '.jpeg') {
+      valid = header[0] === 0xFF && header[1] === 0xD8 && header[2] === 0xFF;
+    } else if (ext === '.webp') {
+      valid = header.slice(0, 4).toString() === 'RIFF' && header.slice(8, 12).toString() === 'WEBP';
+    } else if (ext === '.mp3') {
+      valid = header.slice(0, 3).toString() === 'ID3' || (header[0] === 0xFF && (header[1] & 0xE0) === 0xE0);
+    } else if (ext === '.wav') {
+      valid = header.slice(0, 4).toString() === 'RIFF' && header.slice(8, 12).toString() === 'WAVE';
+    }
+
+    if (!valid) {
+      try { fs.unlinkSync(file.path); } catch (error) { /* ignore */ }
+      return res.status(400).json({ message: 'Содержимое файла не соответствует объявленному формату.' });
+    }
+  }
+
+  next();
+}
+
 // Обработчик ошибок multer
 function handleUploadError(err, req, res, next) {
   if (err instanceof multer.MulterError) {
@@ -101,6 +146,7 @@ module.exports = {
   uploadReleaseFiles,
   uploadAvatar,
   handleUploadError,
+  validateMagic,
   uploadsDir,
   coversDir,
   audioDir,

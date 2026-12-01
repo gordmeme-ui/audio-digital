@@ -5,6 +5,9 @@ const token = localStorage.getItem('token');
 const user = JSON.parse(localStorage.getItem('user') || '{}');
 
 if (!token) window.location.href = '/auth.html';
+if (user.role && !['OWNER', 'ADMINISTRATOR', 'MODERATOR'].includes(user.role)) {
+  window.location.href = '/dashboard.html';
+}
 
 const headers = { 'Authorization': `Bearer ${token}` };
 
@@ -64,7 +67,7 @@ async function loadQueue() {
           <h3>${escapeHtml(r.title)}</h3>
           <p>${escapeHtml(r.artist || r.artist_name || '')} · ${escapeHtml(r.artist_email || '')}</p>
           <div class="release-meta">
-            <span class="status-badge status-${r.status.replace(' ', '\\ ')}">${r.status}</span>
+            <span class="status-badge ${statusCssClass(r.status)}">${statusLabel(r.status)}</span>
             <span class="status-badge">${r.type}</span>
             <span class="status-badge">${r.genre || 'Без жанра'}</span>
           </div>
@@ -102,13 +105,13 @@ window.reviewRelease = async function(id) {
             <p style="color:var(--text-muted);margin-bottom:8px;"><strong>Тип:</strong> ${r.type} · <strong>Жанр:</strong> ${escapeHtml(r.genre || '-')}</p>
             <p style="color:var(--text-muted);margin-bottom:8px;"><strong>Лейбл:</strong> ${escapeHtml(r.label || '-')}</p>
             <p style="color:var(--text-muted);margin-bottom:8px;"><strong>Дата выхода:</strong> ${r.release_date || '-'}</p>
-            <p style="color:var(--text-muted);"><strong>Статус:</strong> <span class="status-badge status-${r.status.replace(' ', '\\ ')}">${r.status}</span></p>
+            <p style="color:var(--text-muted);"><strong>Статус:</strong> <span class="status-badge ${statusCssClass(r.status)}">${statusLabel(r.status)}</span></p>
           </div>
         </div>
 
         ${r.description ? `<div style="margin-top:20px;"><strong>Описание:</strong><p style="color:var(--text-muted);">${escapeHtml(r.description)}</p></div>` : ''}
 
-        ${r.audio_url ? `<div style="margin-top:20px;"><strong>Аудиофайл:</strong><br><audio controls src="${r.audio_url}" style="width:100%;margin-top:10px;"></audio></div>` : `<p style="color:var(--text-muted);margin-top:20px;">Аудиофайл не загружен</p>`}
+        ${r.file_url ? `<div style="margin-top:20px;"><strong>Аудиофайл:</strong><br><audio controls src="${escapeHtml(r.file_url)}" style="width:100%;margin-top:10px;"></audio></div>` : `<p style="color:var(--text-muted);margin-top:20px;">Аудиофайл не загружен</p>`}
 
         <div class="form-group" style="margin-top:24px;">
           <label for="mod-comment">Комментарий модератора</label>
@@ -176,7 +179,7 @@ async function loadHistory() {
           <div class="release-info">
             <h3>${escapeHtml(r.title)}</h3>
             <p>${escapeHtml(r.artist_name || '')}</p>
-            <div class="release-meta"><span class="status-badge status-${r.status.replace(' ', '\\ ')}">${r.status}</span></div>
+            <div class="release-meta"><span class="status-badge ${statusCssClass(r.status)}">${statusLabel(r.status)}</span></div>
           </div>
           <div class="release-actions">
             <button class="btn-small" onclick="reviewRelease('${r.id}')">Открыть</button>

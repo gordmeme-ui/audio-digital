@@ -55,7 +55,7 @@ router.get('/:id', auth, async (req, res) => {
 });
 
 // Update release status (for moderation)
-router.patch('/:id/status', auth, authorize('MODERATOR', 'ADMINISTRATOR'), async (req, res) => {
+router.patch('/:id/status', auth, authorize('OWNER', 'ADMINISTRATOR', 'MODERATOR'), async (req, res) => {
   try {
     const { status, comment } = req.body;
     const validStatuses = ['Draft', 'Pending', 'In Review', 'Approved', 'Rejected', 'Delivered'];
