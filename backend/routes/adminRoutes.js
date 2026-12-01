@@ -177,6 +177,7 @@ router.delete('/users/:id/force', auth, authorize('OWNER', 'ADMINISTRATOR'), asy
 
     const id = req.params.id;
     await global.pool.query('DELETE FROM logs WHERE admin_id = $1 OR target_id = $1', [id]);
+    await global.pool.query('UPDATE release_history SET changed_by = NULL WHERE changed_by = $1', [id]);
     await global.pool.query('UPDATE news SET author_id = NULL WHERE author_id = $1', [id]);
     await global.pool.query('UPDATE releases SET moderator_id = NULL WHERE moderator_id = $1', [id]);
 
@@ -315,7 +316,12 @@ router.patch('/releases/:id/link', auth, authorize('OWNER', 'ADMINISTRATOR'), as
 
 router.delete('/releases/:id', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, res) => {
   try {
-    const result = await global.pool.query('DELETE FROM releases WHERE id = $1 RETURNING id', [req.params.id]);
+    const id = req.params.id;
+    await global.pool.query('DELETE FROM release_history WHERE release_id = $1', [id]);
+    await global.pool.query('DELETE FROM notifications WHERE release_id = $1', [id]);
+    await global.pool.query('DELETE FROM logs WHERE target_id = $1 AND target_type = $2', [id, 'release']);
+
+    const result = await global.pool.query('DELETE FROM releases WHERE id = $1 RETURNING id', [id]);
     if (result.rows.length === 0) return res.status(404).json({ message: 'Релиз не найден.' });
 
     await logAction(req.user.id, 'Релиз удалён администратором', req.params.id, 'release');
