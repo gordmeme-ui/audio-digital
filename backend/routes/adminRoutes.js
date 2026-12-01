@@ -159,7 +159,7 @@ router.post('/staff', auth, authorize('ADMINISTRATOR'), async (req, res) => {
       return res.status(409).json({ message: 'Пользователь с таким email уже существует.' });
     }
 
-    const hashedPassword = await bcrypt.hash(password, process.env.BCRYPT_SALT_ROUNDS || 12);
+    const hashedPassword = await bcrypt.hash(password, parseInt(process.env.BCRYPT_SALT_ROUNDS || '12', 10));
 
     const result = await global.pool.query(
       'INSERT INTO users (id, name, email, password, role, is_email_verified, is_approved) VALUES ($1, $2, $3, $4, $5, TRUE, TRUE) RETURNING id, name, email, role',

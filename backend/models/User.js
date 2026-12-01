@@ -15,7 +15,7 @@ class User {
 
   async hashPassword() {
     const bcrypt = require('bcryptjs');
-    this.password = await bcrypt.hash(this.password, process.env.BCRYPT_SALT_ROUNDS || 12);
+    this.password = await bcrypt.hash(this.password, parseInt(process.env.BCRYPT_SALT_ROUNDS || '12', 10));
   }
 
   async comparePassword(candidatePassword) {
@@ -25,7 +25,7 @@ class User {
 
   async hashPasswordWithNewPassword(newPassword) {
     const bcrypt = require('bcryptjs');
-    this.password = await bcrypt.hash(newPassword, process.env.BCRYPT_SALT_ROUNDS || 12);
+    this.password = await bcrypt.hash(newPassword, parseInt(process.env.BCRYPT_SALT_ROUNDS || '12', 10));
   }
 
   toJSON() {
