@@ -87,7 +87,7 @@ frontend/
 
 | Роль | Email | Пароль |
 |------|-------|--------|
-| ADMINISTRATOR | admin@audiodigital.ru | admin12345 |
+| ADMINISTRATOR | AUDIODIGITALAD@GMAIL.COM | AD2241690 |
 | MODERATOR | moderator@audiodigital.ru | moderator12345 |
 
 > Внимание: эти хэши паролей сгенерированы для демонстрации. Перед выкаткой в продакшен пересоздайте их через админ-панель и удалите тестовые записи.

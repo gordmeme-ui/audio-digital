@@ -42,6 +42,51 @@ router.get('/users', auth, authorize('ADMINISTRATOR'), async (req, res) => {
   }
 });
 
+// Смена email и/или пароля пользователя
+router.patch('/users/:id/credentials', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+  try {
+    const { email, password } = req.body;
+    const fields = [];
+    const values = [];
+    let param = 1;
+
+    if (email) {
+      const exists = await global.pool.query('SELECT id FROM users WHERE email = $1 AND id <> $2', [email, req.params.id]);
+      if (exists.rows.length > 0) {
+        return res.status(409).json({ message: 'Этот email уже используется.' });
+      }
+      fields.push(`email = $${param++}`);
+      values.push(email);
+    }
+
+    if (password) {
+      const hashed = await bcrypt.hash(password, parseInt(process.env.BCRYPT_SALT_ROUNDS || '12', 10));
+      fields.push(`password = $${param++}`);
+      values.push(hashed);
+    }
+
+    if (fields.length === 0) {
+      return res.status(400).json({ message: 'Укажите email или пароль.' });
+    }
+
+    values.push(req.params.id);
+    const result = await global.pool.query(
+      `UPDATE users SET ${fields.join(', ')}, updated_at = NOW() WHERE id = $${param} RETURNING id, name, email, role`,
+      values
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'Пользователь не найден.' });
+    }
+
+    await logAction(req.user.id, `Обновлены данные пользователя: ${result.rows[0].email}`, result.rows[0].id, 'user');
+    res.json({ message: 'Данные обновлены', user: result.rows[0] });
+  } catch (error) {
+    console.error('Ошибка обновления данных:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
 // Одобрение / отклонение заявки артиста
 router.patch('/users/:id/approve', auth, authorize('ADMINISTRATOR'), async (req, res) => {
   try {

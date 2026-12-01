@@ -96,6 +96,7 @@ async function loadUsers() {
             <option value="MODERATOR" ${u.role === 'MODERATOR' ? 'selected' : ''}>MODERATOR</option>
             <option value="ADMINISTRATOR" ${u.role === 'ADMINISTRATOR' ? 'selected' : ''}>ADMIN</option>
           </select>
+          <button class="btn-small" onclick="editCredentials('${u.id}')">Email/пароль</button>
           <button class="btn-small" onclick="toggleBlock('${u.id}', ${!u.is_active})">${u.is_active ? 'Блок' : 'Разблок'}</button>
           <button class="btn-small danger" onclick="deleteUser('${u.id}')">Удал</button>
         </td>
@@ -105,6 +106,31 @@ async function loadUsers() {
     tbody.innerHTML = `<tr><td colspan="6">${error.message}</td></tr>`;
   }
 }
+
+window.editCredentials = async function(id) {
+  const email = prompt('Новый email (пусто — не менять):');
+  if (email === null) return;
+  const password = prompt('Новый пароль (пусто — не менять):');
+  if (password === null) return;
+
+  const body = {};
+  if (email.trim()) body.email = email.trim();
+  if (password) body.password = password;
+
+  if (Object.keys(body).length === 0) return;
+
+  try {
+    await api(`/admin/users/${id}/credentials`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    alert('Данные обновлены');
+    loadUsers();
+  } catch (error) {
+    alert(error.message);
+  }
+};
 
 window.approveUser = async function(id, approved) {
   if (!confirm(approved ? 'Одобрить этого пользователя?' : 'Отклонить заявку?')) return;

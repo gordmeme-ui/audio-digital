@@ -162,8 +162,8 @@ INSERT INTO users (id, name, email, password, role, is_email_verified, is_approv
 VALUES (
   uuid_generate_v4(),
   'Администратор',
-  'admin@audiodigital.ru',
-  '$2b$12$Qd7eMZ.KheehwFuPRWCzsed9sgcRPHOSgu/NJHf1hPFJhDO8V7UVK',
+  'AUDIODIGITALAD@GMAIL.COM',
+  '$2b$12$scIjnB5l7zAlp15mEIoKC.cwVSec0FlQtTVGQ1kQ3.QG.U.77SCea',
   'ADMINISTRATOR',
   TRUE,
   TRUE
