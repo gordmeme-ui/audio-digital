@@ -56,6 +56,26 @@ app.get('/health', (req, res) => {
   res.json({ status: 'OK', message: 'AUDIO DIGITAL API is running' });
 });
 
+// Диагностика подключения к БД (без раскрытия секретов)
+app.get('/api/debug', async (req, res) => {
+  const hasDb = !!process.env.DATABASE_URL;
+  let tablesCount = null;
+  let error = null;
+
+  if (hasDb) {
+    try {
+      const result = await pool.query(
+        "SELECT COUNT(*)::int as count FROM information_schema.tables WHERE table_schema = 'public'"
+      );
+      tablesCount = result.rows[0].count;
+    } catch (err) {
+      error = err.message;
+    }
+  }
+
+  res.json({ hasDatabaseUrl: hasDb, nodeEnv: process.env.NODE_ENV, tablesCount, error });
+});
+
 // Раздача фронтенда (работает и в разработке, и в продакшене)
 app.use(express.static(path.join(__dirname, '../frontend')));
 
