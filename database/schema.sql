@@ -200,18 +200,6 @@ VALUES (
   TRUE
 ) ON CONFLICT (email) DO NOTHING;
 
--- Создание модератора по умолчанию (пароль: moderator12345)
-INSERT INTO users (id, name, email, password, role, is_email_verified, is_approved) 
-VALUES (
-  uuid_generate_v4(),
-  'Модератор',
-  'moderator@audiodigital.ru',
-  '$2b$12$bn2eGEpuwE7cYdhTG/aEGeRueCEBLe3pAoC6gBjGtRybPD1Ljwb/6',
-  'MODERATOR',
-  TRUE,
-  TRUE
-) ON CONFLICT (email) DO NOTHING;
-
 -- Примеры новостей
 INSERT INTO news (title, content, is_published) VALUES
   ('Запуск AUDIO DIGITAL', 'Мы рады представить новую платформу для дистрибуции музыки. Регистрируйтесь и загружайте свои первые релизы!', TRUE),
