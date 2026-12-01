@@ -1,7 +1,7 @@
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
-const { Pool } = require('pg');
+const { Pool, Client } = require('pg');
 const cors = require('cors');
 const helmet = require('helmet');
 const dotenv = require('dotenv');
@@ -10,23 +10,71 @@ const { v4: uuidv4 } = require('uuid');
 
 dotenv.config();
 
-// Database connection
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false,
-});
+// Database connection ( pools ищется в initDatabase )
+let pool = null;
 
-pool.on('connect', () => {
-  console.log('Database connected successfully');
-});
+function createPool(connectionString) {
+  const p = new Pool({
+    connectionString,
+    ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false,
+    connectionTimeoutMillis: 10000
+  });
 
-pool.on('error', (err) => {
-  console.error('Database error:', err);
-  process.exit(1);
-});
+  p.on('connect', () => {
+    console.log('Database connected successfully');
+  });
 
-// Make pool available to routes
-global.pool = pool;
+  p.on('error', (err) => {
+    console.error('Database error:', err.message);
+  });
+
+  return p;
+}
+
+// Если в DATABASE_URL указан внутренний хост dpg-..., но сервис в другом регионе,
+// перебираем известные регионы и берём первый рабочий внешний хост.
+async function resolveConnectionString() {
+  const original = process.env.DATABASE_URL;
+  if (!original) return null;
+
+  let parsed;
+  try {
+    parsed = new URL(original);
+  } catch (error) {
+    return original;
+  }
+
+  const host = parsed.hostname;
+  if (!/^dpg-/.test(host) || host.includes('.')) {
+    return original;
+  }
+
+  const regions = ['oregon', 'frankfurt', 'singapore', 'virginia'];
+  const ssl = process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false;
+
+  for (const region of regions) {
+    const candidate = new URL(original);
+    candidate.hostname = `${host}.${region}-postgres.render.com`;
+
+    const client = new Client({
+      connectionString: candidate.toString(),
+      ssl,
+      connectionTimeoutMillis: 5000
+    });
+
+    try {
+      await client.connect();
+      await client.end();
+      console.log('Найден рабочий хост базы:', candidate.hostname);
+      return candidate.toString();
+    } catch (error) {
+      try { await client.end(); } catch (e) { /* ignore */ }
+      console.warn(`Регион ${region} не подошёл: ${error.message}`);
+    }
+  }
+
+  return original;
+}
 
 // Initialize UUID helper globally
 global.uuidv4 = uuidv4;
@@ -97,6 +145,10 @@ async function initDatabase() {
   }
 
   try {
+    const connectionString = await resolveConnectionString();
+    pool = createPool(connectionString);
+    global.pool = pool;
+
     const sql = fs.readFileSync(path.join(__dirname, '../database/schema.sql'), 'utf8');
     await pool.query(sql);
     console.log('Схема базы данных применена автоматически');
