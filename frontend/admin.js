@@ -45,6 +45,7 @@ document.querySelectorAll('.menu-item').forEach(item => {
 
     const loaders = {
       overview: loadOverview, users: loadUsers, releases: loadReleases,
+      'delete-release': () => {},
       fasttrack: loadFastTrack, staff: loadStaff, news: loadNews,
       logs: loadLogs, settings: loadSettings
     };
@@ -221,6 +222,53 @@ window.deleteRelease = async function(id) {
     await api(`/admin/releases/${id}`, { method: 'DELETE' });
     loadReleases();
   } catch (error) { alert(error.message); }
+};
+
+// Поиск и удаление релиза по ID
+let foundReleaseId = null;
+
+document.getElementById('find-release-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const id = document.getElementById('delete-release-id').value.trim();
+  const box = document.getElementById('delete-release-result');
+  foundReleaseId = null;
+  box.innerHTML = '<div class="empty-state">Поиск...</div>';
+
+  try {
+    const data = await api(`/releases/${encodeURIComponent(id)}`);
+    const r = data.release;
+    foundReleaseId = r.id;
+    box.innerHTML = `
+      <div class="release-item">
+        <div class="release-info">
+          <h3>${escapeHtml(r.title)}</h3>
+          <p>${escapeHtml(r.artist_name || '')} · ${escapeHtml(r.type || '')}</p>
+          <div class="release-meta">
+            <span class="status-badge ${statusCssClass(r.status)}">${statusLabel(r.status)}</span>
+            ${r.cover_url ? `<img src="${escapeHtml(r.cover_url)}" style="width:40px;height:40px;object-fit:cover;border-radius:6px;">` : ''}
+          </div>
+        </div>
+        <div class="release-actions">
+          <button class="btn-small danger" onclick="deleteFoundRelease()">🗑 Удалить релиз</button>
+        </div>
+      </div>`;
+  } catch (error) {
+    box.innerHTML = `<div class="empty-state">${error.message}</div>`;
+  }
+});
+
+window.deleteFoundRelease = async function() {
+  if (!foundReleaseId) return;
+  if (!confirm('УДАЛИТЬ релиз и все связанные данные? Это действие нельзя отменить.')) return;
+
+  try {
+    await api(`/admin/releases/${foundReleaseId}`, { method: 'DELETE' });
+    document.getElementById('delete-release-result').innerHTML = '<div class="empty-state"><h3>✅ Релиз удалён</h3></div>';
+    document.getElementById('delete-release-id').value = '';
+    foundReleaseId = null;
+  } catch (error) {
+    alert(error.message);
+  }
 };
 
 // Сотрудники

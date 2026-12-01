@@ -8,7 +8,7 @@ const authorize = require('../middleware/auth').authorize;
 router.get('/', auth, async (req, res) => {
   try {
     const { status, genre, type } = req.query;
-    let query = 'SELECT id, title, artist_name, type, genre, status, releaseDate, createdAt, views, likes FROM releases WHERE 1';
+    let query = 'SELECT id, title, artist_name, type, genre, status, release_date, created_at, views, likes FROM releases WHERE 1';
     const params = [];
     let paramCount = 0;
 
@@ -39,7 +39,7 @@ router.get('/', auth, async (req, res) => {
 router.get('/:id', auth, async (req, res) => {
   try {
     const result = await global.pool.query(
-      'SELECT id, title, artist_name, type, genre, status, releaseDate, description, fileUrl, coverUrl, views, likes, createdAt FROM releases WHERE id = $1',
+      'SELECT id, title, artist_name, type, genre, status, release_date, description, file_url, cover_url, views, likes, created_at FROM releases WHERE id = $1',
       [req.params.id]
     );
 

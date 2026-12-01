@@ -27,6 +27,7 @@
         <button class="menu-item active" data-section="overview">📊 Статистика</button>
         <button class="menu-item" data-section="users">👥 Пользователи</button>
         <button class="menu-item" data-section="releases">🎵 Релизы</button>
+        <button class="menu-item" data-section="delete-release">🗑 Удалить релиз</button>
         <button class="menu-item" data-section="fasttrack">⚡ Fast Track <span class="badge red-badge">500 ₽</span></button>
         <button class="menu-item" data-section="staff">🛡 Сотрудники</button>
         <button class="menu-item" data-section="news">📰 Новости</button>
@@ -71,6 +72,24 @@
           </select>
         </div>
         <div id="admin-releases" class="releases-list"></div>
+      </section>
+
+      <!-- Удаление релиза -->
+      <section id="section-delete-release" class="dash-section">
+        <div class="section-header"><h1>Удалить релиз</h1></div>
+        <div class="info-box" style="margin-bottom:24px;">
+          <p>Введите ID релиза, чтобы найти его и удалить вместе со всеми связанными данными: аудио, обложка, история статусов, уведомления и журнал.</p>
+        </div>
+        <form id="find-release-form" class="release-form" style="max-width:700px;">
+          <div class="form-group">
+            <label for="delete-release-id">ID релиза</label>
+            <input type="text" id="delete-release-id" required placeholder="Например: 8fac8bcc-...">
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn-primary">Найти релиз</button>
+          </div>
+        </form>
+        <div id="delete-release-result" style="margin-top:24px;max-width:700px;"></div>
       </section>
 
       <!-- Fast Track -->
