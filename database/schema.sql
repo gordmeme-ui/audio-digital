@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS releases (
 -- Fast Track: колонки добавляются и на существующей базе
 ALTER TABLE releases ADD COLUMN IF NOT EXISTS is_fast_track BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE releases ADD COLUMN IF NOT EXISTS fast_track_paid_at TIMESTAMP;
+ALTER TABLE releases ADD COLUMN IF NOT EXISTS platform_url TEXT;
 
 -- Заказы на ускоренную проверку (500 ₽, приоритет, 2 дня)
 CREATE TABLE IF NOT EXISTS fast_track_orders (

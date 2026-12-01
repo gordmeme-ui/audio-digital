@@ -3,6 +3,7 @@ const router = express.Router();
 const bcrypt = require('bcryptjs');
 const { auth } = require('../middleware/auth');
 const { authorize } = require('../middleware/auth');
+const { sendReleasePost } = require('../services/telegram');
 
 // ========== СТАТИСТИКА ==========
 router.get('/dashboard', auth, authorize('ADMINISTRATOR'), async (req, res) => {
@@ -155,6 +156,53 @@ router.get('/releases', auth, authorize('ADMINISTRATOR'), async (req, res) => {
     res.json({ releases: result.rows });
   } catch (error) {
     console.error('Ошибка:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
+// Опубликовать релиз в Telegram вручную
+router.post('/releases/:id/telegram', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+  try {
+    const result = await global.pool.query('SELECT * FROM releases WHERE id = $1', [req.params.id]);
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'Релиз не найден.' });
+    }
+
+    const telegram = await sendReleasePost(result.rows[0]);
+
+    if (!telegram.ok && telegram.reason === 'not_configured') {
+      return res.status(400).json({ message: 'Telegram не настроен: задайте TELEGRAM_BOT_TOKEN и TELEGRAM_CHAT_ID.' });
+    }
+
+    if (!telegram.ok) {
+      return res.status(500).json({ message: `Ошибка Telegram: ${telegram.error}` });
+    }
+
+    await logAction(req.user.id, `Пост в Telegram: ${result.rows[0].title}`, req.params.id, 'release');
+    res.json({ message: 'Пост опубликован в Telegram', telegram });
+  } catch (error) {
+    console.error('Ошибка публикации в Telegram:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
+// Указать ссылку на площадку для поста
+router.patch('/releases/:id/link', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+  try {
+    const { url } = req.body;
+    const result = await global.pool.query(
+      'UPDATE releases SET platform_url = $1, updated_at = NOW() WHERE id = $2 RETURNING id, title, platform_url',
+      [url || null, req.params.id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'Релиз не найден.' });
+    }
+
+    res.json({ message: 'Ссылка сохранена', release: result.rows[0] });
+  } catch (error) {
+    console.error('Ошибка сохранения ссылки:', error);
     res.status(500).json({ message: 'Ошибка сервера.' });
   }
 });

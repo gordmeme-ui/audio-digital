@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { auth } = require('../middleware/auth');
 const { authorize } = require('../middleware/auth');
+const { sendReleasePost } = require('../services/telegram');
 
 // Получить релизы на модерации
 router.get('/pending', auth, authorize('MODERATOR', 'ADMINISTRATOR'), async (req, res) => {
@@ -131,7 +132,14 @@ router.post('/deliver/:id', auth, authorize('MODERATOR', 'ADMINISTRATOR'), async
        `Релиз "${result.rows[0].title}" передан в дистрибуцию.`, 'success', req.params.id]
     );
 
-    res.json({ message: 'Релиз доставлен', release: result.rows[0] });
+    // Автоматический пост в Telegram-канал лейбла
+    const telegram = await sendReleasePost(result.rows[0]);
+
+    res.json({
+      message: 'Релиз доставлен',
+      release: result.rows[0],
+      telegram
+    });
   } catch (error) {
     console.error('Ошибка:', error);
     res.status(500).json({ message: 'Ошибка сервера.' });

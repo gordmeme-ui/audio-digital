@@ -152,6 +152,8 @@ async function loadReleases() {
             </div>
           </div>
           <div class="release-actions">
+            <button class="btn-small" onclick="setPlatformLink('${r.id}')">Ссылка</button>
+            <button class="btn-small" onclick="postToTelegram('${r.id}')">📢 Telegram</button>
             <button class="btn-small danger" onclick="deleteRelease('${r.id}')">Удалить</button>
           </div>
         </div>`).join('');
@@ -318,6 +320,34 @@ window.saveSetting = async function(key) {
     const el = document.getElementById('settings-message');
     el.textContent = error.message;
     el.className = 'auth-message error';
+  }
+};
+
+window.setPlatformLink = async function(id) {
+  const url = prompt('Вставьте ссылку на трек в Spotify/Apple Music (или оставьте пусто):');
+  if (url === null) return;
+
+  try {
+    await api(`/admin/releases/${id}/link`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: url.trim() })
+    });
+    alert('Ссылка сохранена');
+    loadReleases();
+  } catch (error) {
+    alert(error.message);
+  }
+};
+
+window.postToTelegram = async function(id) {
+  if (!confirm('Опубликовать этот релиз в Telegram-канале лейбла?')) return;
+
+  try {
+    const data = await api(`/admin/releases/${id}/telegram`, { method: 'POST' });
+    alert(data.message);
+  } catch (error) {
+    alert(error.message);
   }
 };
 

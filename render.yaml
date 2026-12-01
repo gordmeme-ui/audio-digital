@@ -18,6 +18,10 @@ services:
         value: 30d
       - key: BCRYPT_SALT_ROUNDS
         value: "12"
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
 
 databases:
   - name: audio-digital-db
