@@ -60,6 +60,22 @@ CREATE TABLE IF NOT EXISTS releases (
 
 -- Одобрение пользователей добавляется и на существующей базе
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_approved BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Заменяем старый CHECK роли, чтобы он разрешал OWNER
+DO $$
+DECLARE c text;
+BEGIN
+  FOR c IN
+    SELECT conname FROM pg_constraint
+    WHERE conrelid = 'users'::regclass AND contype = 'c'
+      AND pg_get_constraintdef(oid) ILIKE '%role%'
+  LOOP
+    EXECUTE 'ALTER TABLE users DROP CONSTRAINT ' || quote_ident(c);
+  END LOOP;
+END $$;
+ALTER TABLE users ADD CONSTRAINT users_role_check
+  CHECK (role IN ('ARTIST', 'MODERATOR', 'ADMINISTRATOR', 'OWNER'));
+
 UPDATE users SET is_approved = TRUE WHERE role IN ('OWNER', 'ADMINISTRATOR', 'MODERATOR');
 UPDATE users SET role = 'OWNER' WHERE email = 'AUDIODIGITALAD@GMAIL.COM' AND role = 'ADMINISTRATOR';
 
