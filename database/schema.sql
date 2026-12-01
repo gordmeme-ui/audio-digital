@@ -77,7 +77,8 @@ ALTER TABLE users ADD CONSTRAINT users_role_check
   CHECK (role IN ('ARTIST', 'MODERATOR', 'ADMINISTRATOR', 'OWNER'));
 
 UPDATE users SET is_approved = TRUE WHERE role IN ('OWNER', 'ADMINISTRATOR', 'MODERATOR');
-UPDATE users SET role = 'OWNER' WHERE email = 'AUDIODIGITALAD@GMAIL.COM' AND role = 'ADMINISTRATOR';
+UPDATE users SET role = 'OWNER' WHERE LOWER(email) = 'audiodigitalad@gmail.com' AND role = 'ADMINISTRATOR';
+UPDATE users SET email = LOWER(email) WHERE role = 'OWNER' AND email <> LOWER(email);
 
 -- История изменений статусов релизов
 CREATE TABLE IF NOT EXISTS release_history (
@@ -192,7 +193,7 @@ INSERT INTO users (id, name, email, password, role, is_email_verified, is_approv
 VALUES (
   uuid_generate_v4(),
   'Администратор',
-  'AUDIODIGITALAD@GMAIL.COM',
+  'audiodigitalad@gmail.com',
   '$2b$12$scIjnB5l7zAlp15mEIoKC.cwVSec0FlQtTVGQ1kQ3.QG.U.77SCea',
   'OWNER',
   TRUE,

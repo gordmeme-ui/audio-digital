@@ -45,13 +45,14 @@ router.get('/users', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, res)
 // Смена email и/или пароля пользователя
 router.patch('/users/:id/credentials', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { password } = req.body;
+    const email = req.body.email ? String(req.body.email).trim().toLowerCase() : null;
     const fields = [];
     const values = [];
     let param = 1;
 
     if (email) {
-      const exists = await global.pool.query('SELECT id FROM users WHERE email = $1 AND id <> $2', [email, req.params.id]);
+      const exists = await global.pool.query('SELECT id FROM users WHERE LOWER(email) = LOWER($1) AND id <> $2', [email, req.params.id]);
       if (exists.rows.length > 0) {
         return res.status(409).json({ message: 'Этот email уже используется.' });
       }
@@ -214,7 +215,8 @@ router.delete('/users/:id', auth, authorize('OWNER', 'ADMINISTRATOR'), async (re
 // Создание модератора/администратора
 router.post('/staff', auth, isOwner, async (req, res) => {
   try {
-    const { name, email, password, role } = req.body;
+    const { name, password, role } = req.body;
+    const email = String(req.body.email || '').trim().toLowerCase();
     const allowedRoles = ['MODERATOR', 'ADMINISTRATOR'];
 
     if (!name || !email || !password) {
@@ -225,7 +227,7 @@ router.post('/staff', auth, isOwner, async (req, res) => {
       return res.status(400).json({ message: 'Недопустимая роль.' });
     }
 
-    const existing = await global.pool.query('SELECT id FROM users WHERE email = $1', [email]);
+    const existing = await global.pool.query('SELECT id FROM users WHERE LOWER(email) = LOWER($1)', [email]);
     if (existing.rows.length > 0) {
       return res.status(409).json({ message: 'Пользователь с таким email уже существует.' });
     }
