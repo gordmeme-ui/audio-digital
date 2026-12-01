@@ -166,7 +166,7 @@ window.viewRelease = async function(id) {
 };
 
 window.submitForModeration = async function(id) {
-  if (!confirm('Отправить релиз на модерацию? Проверка занимает до 7 дней.')) return;
+  if (!await adConfirm('Отправить релиз на модерацию? Проверка занимает до 7 дней.')) return;
 
   try {
     const data = await api(`/artists/releases/${id}/submit`, { method: 'POST' });
@@ -180,7 +180,7 @@ window.submitForModeration = async function(id) {
 
 // Удалить релиз
 window.deleteRelease = async function(id) {
-  if (!confirm('Удалить релиз?')) return;
+  if (!await adConfirm('Удалить релиз?')) return;
 
   try {
     await api(`/artists/releases/${id}`, { method: 'DELETE' });
@@ -398,7 +398,7 @@ async function loadFastTrack() {
 }
 
 window.buyFastTrack = async function(id) {
-  if (!confirm('Оформить Fast Track за 500 ₽? Приоритетная проверка — 2 дня после подтверждения оплаты.')) return;
+  if (!await adConfirm('Оформить Fast Track за 500 ₽? Приоритетная проверка — 2 дня после подтверждения оплаты.')) return;
 
   try {
     const data = await api(`/artists/releases/${id}/fast-track`, { method: 'POST' });

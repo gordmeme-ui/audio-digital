@@ -140,7 +140,7 @@ window.moderate = async function(id, action) {
     return;
   }
 
-  if (!confirm(action === 'approve' ? 'Одобрить релиз?' : 'Отклонить релиз?')) return;
+  if (!await adConfirm(action === 'approve' ? 'Одобрить релиз?' : 'Отклонить релиз?')) return;
 
   try {
     await api(`/moderation/review/${id}`, {
@@ -156,7 +156,7 @@ window.moderate = async function(id, action) {
 };
 
 window.deliver = async function(id) {
-  if (!confirm('Отметить релиз как доставленный?')) return;
+  if (!await adConfirm('Отметить релиз как доставленный?')) return;
   try {
     await api(`/moderation/deliver/${id}`, { method: 'POST' });
     alert('Релиз доставлен');

@@ -27,3 +27,41 @@ function roleLabel(role) {
 function statusCssClass(status) {
   return 'status-' + String(status || '').replace(/\s+/g, '\\ ');
 }
+
+// Встроенное подтверждение вместо window.confirm (не блокируется браузером)
+function adConfirm(message) {
+  return new Promise(resolve => {
+    let overlay = document.getElementById('ad-confirm-overlay');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'ad-confirm-overlay';
+      overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.72);display:none;align-items:center;justify-content:center;z-index:9999;padding:20px;';
+      overlay.innerHTML = `
+        <div style="background:#121b16;border:1px solid #1f3329;border-radius:16px;padding:28px;max-width:420px;width:100%;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,.5);">
+          <div style="font-size:28px;margin-bottom:12px;">⚠️</div>
+          <p class="ad-confirm-message" style="color:#f1f3f2;line-height:1.6;margin-bottom:24px;"></p>
+          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+            <button class="ad-confirm-yes" style="padding:12px 22px;border:none;border-radius:8px;background:#d32f2f;color:#fff;font-weight:700;cursor:pointer;font-family:inherit;">Да, продолжить</button>
+            <button class="ad-confirm-no" style="padding:12px 22px;border:1px solid #1f3329;border-radius:8px;background:transparent;color:#f1f3f2;cursor:pointer;font-family:inherit;">Отмена</button>
+          </div>
+        </div>`;
+      document.body.appendChild(overlay);
+    }
+
+    overlay.querySelector('.ad-confirm-message').textContent = message;
+    overlay.style.display = 'flex';
+
+    const yes = overlay.querySelector('.ad-confirm-yes');
+    const no = overlay.querySelector('.ad-confirm-no');
+
+    const close = answer => {
+      overlay.style.display = 'none';
+      yes.onclick = null;
+      no.onclick = null;
+      resolve(answer);
+    };
+
+    yes.onclick = () => close(true);
+    no.onclick = () => close(false);
+  });
+}

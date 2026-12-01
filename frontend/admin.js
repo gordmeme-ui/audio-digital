@@ -138,7 +138,7 @@ window.editCredentials = async function(id) {
 };
 
 window.approveUser = async function(id, approved) {
-  if (!confirm(approved ? 'Одобрить этого пользователя?' : 'Отклонить заявку?')) return;
+  if (!await adConfirm(approved ? 'Одобрить этого пользователя?' : 'Отклонить заявку?')) return;
 
   try {
     await api(`/admin/users/${id}/approve`, {
@@ -176,7 +176,7 @@ window.toggleBlock = async function(id, isActive) {
 };
 
 window.deleteUser = async function(id) {
-  if (!confirm('Удалить пользователя?')) return;
+  if (!await adConfirm('Удалить пользователя?')) return;
   try {
     await api(`/admin/users/${id}`, { method: 'DELETE' });
     loadUsers();
@@ -217,7 +217,7 @@ async function loadReleases() {
 document.getElementById('status-filter').addEventListener('change', loadReleases);
 
 window.deleteRelease = async function(id) {
-  if (!confirm('Удалить релиз?')) return;
+  if (!await adConfirm('Удалить релиз?')) return;
   try {
     await api(`/admin/releases/${id}`, { method: 'DELETE' });
     loadReleases();
@@ -259,7 +259,7 @@ document.getElementById('find-release-form').addEventListener('submit', async (e
 
 window.deleteFoundRelease = async function() {
   if (!foundReleaseId) return;
-  if (!confirm('УДАЛИТЬ релиз и все связанные данные? Это действие нельзя отменить.')) return;
+  if (!await adConfirm('УДАЛИТЬ релиз и все связанные данные? Это действие нельзя отменить.')) return;
 
   try {
     await api(`/admin/releases/${foundReleaseId}`, { method: 'DELETE' });
@@ -352,7 +352,7 @@ async function loadNews() {
 }
 
 window.deleteNews = async function(id) {
-  if (!confirm('Удалить новость?')) return;
+  if (!await adConfirm('Удалить новость?')) return;
   try {
     await api(`/admin/news/${id}`, { method: 'DELETE' });
     loadNews();
@@ -442,7 +442,7 @@ window.setPlatformLink = async function(id) {
 };
 
 window.postToTelegram = async function(id) {
-  if (!confirm('Опубликовать этот релиз в Telegram-канале лейбла?')) return;
+  if (!await adConfirm('Опубликовать этот релиз в Telegram-канале лейбла?')) return;
 
   try {
     const data = await api(`/admin/releases/${id}/telegram`, { method: 'POST' });
@@ -484,7 +484,7 @@ async function loadFastTrack() {
 }
 
 window.confirmFastTrack = async function(id) {
-  if (!confirm('Подтвердить оплату 500 ₽ и включить приоритетную проверку на 2 дня?')) return;
+  if (!await adConfirm('Подтвердить оплату 500 ₽ и включить приоритетную проверку на 2 дня?')) return;
   try {
     await api(`/admin/fast-track/${id}/confirm`, { method: 'POST' });
     alert('Fast Track активирован');
@@ -493,7 +493,7 @@ window.confirmFastTrack = async function(id) {
 };
 
 window.cancelFastTrack = async function(id) {
-  if (!confirm('Отменить заказ Fast Track?')) return;
+  if (!await adConfirm('Отменить заказ Fast Track?')) return;
   try {
     await api(`/admin/fast-track/${id}/cancel`, { method: 'POST' });
     loadFastTrack();
