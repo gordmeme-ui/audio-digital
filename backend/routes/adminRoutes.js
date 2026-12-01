@@ -168,6 +168,31 @@ router.patch('/users/:id/role', auth, authorize('ADMINISTRATOR'), async (req, re
 });
 
 // Удаление пользователя
+// Удаление пользователя вместе со ссылками в журнале
+router.delete('/users/:id/force', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+  try {
+    if (req.params.id === req.user.id) {
+      return res.status(400).json({ message: 'Нельзя удалить себя.' });
+    }
+
+    const id = req.params.id;
+    await global.pool.query('DELETE FROM logs WHERE admin_id = $1 OR target_id = $1', [id]);
+    await global.pool.query('UPDATE news SET author_id = NULL WHERE author_id = $1', [id]);
+    await global.pool.query('UPDATE releases SET moderator_id = NULL WHERE moderator_id = $1', [id]);
+
+    const result = await global.pool.query('DELETE FROM users WHERE id = $1 RETURNING id', [id]);
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'Пользователь не найден.' });
+    }
+
+    await logAction(req.user.id, 'Пользователь удалён (с очисткой)', id, 'user');
+    res.json({ message: 'Пользователь удалён.' });
+  } catch (error) {
+    console.error('Ошибка удаления пользователя:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
 router.delete('/users/:id', auth, authorize('ADMINISTRATOR'), async (req, res) => {
   try {
     if (req.params.id === req.user.id) {
