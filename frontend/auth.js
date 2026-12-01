@@ -78,11 +78,8 @@ document.getElementById('register-form').addEventListener('submit', async (e) =>
       return;
     }
 
-    localStorage.setItem('token', data.token);
-    localStorage.setItem('user', JSON.stringify(data.user));
-
-    showMessage('Аккаунт создан! Перенаправляем в кабинет...', 'success');
-    setTimeout(() => window.location.href = '/dashboard.html', 1000);
+    showMessage(data.message || 'Аккаунт создан. Ожидайте одобрения администратором.', 'success');
+    document.getElementById('register-form').reset();
   } catch (error) {
     showMessage('Ошибка соединения с сервером', 'error');
   }

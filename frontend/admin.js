@@ -57,7 +57,8 @@ async function loadOverview() {
     document.getElementById('admin-stats').innerHTML = `
       <div class="stat-card"><div class="stat-icon green">👥</div><div><span class="stat-number">${data.totalUsers}</span><span class="stat-label">Пользователей</span></div></div>
       <div class="stat-card"><div class="stat-icon blue">🎵</div><div><span class="stat-number">${data.totalReleases}</span><span class="stat-label">Релизов</span></div></div>
-      <div class="stat-card"><div class="stat-icon yellow">📰</div><div><span class="stat-number">${data.newsCount}</span><span class="stat-label">Новостей</span></div></div>
+      <div class="stat-card"><div class="stat-icon yellow">⏳</div><div><span class="stat-number">${data.pendingUsers}</span><span class="stat-label">Ожидают одобрения</span></div></div>
+      <div class="stat-card"><div class="stat-icon blue">📰</div><div><span class="stat-number">${data.newsCount}</span><span class="stat-label">Новостей</span></div></div>
     `;
 
     const roles = data.users.map(r => `${r.role}: ${r.count}`).join(' · ');
@@ -83,9 +84,13 @@ async function loadUsers() {
         <td>${escapeHtml(u.name)}</td>
         <td>${escapeHtml(u.email)}</td>
         <td><span class="status-badge">${u.role}</span></td>
-        <td>${u.is_active ? '<span class="status-badge status-Approved">Активен</span>' : '<span class="status-badge status-Rejected">Заблокирован</span>'}</td>
+        <td>
+          ${u.is_approved === false ? '<span class="status-badge status-Pending">⏳ Ожидает одобрения</span>' : '<span class="status-badge status-Approved">✅ Одобрен</span>'}
+          ${u.is_active === false ? '<br><span class="status-badge status-Rejected">Заблокирован</span>' : ''}
+        </td>
         <td>${new Date(u.created_at).toLocaleDateString('ru-RU')}</td>
         <td class="actions-cell">
+          ${u.is_approved === false ? `<button class="btn-small" onclick="approveUser('${u.id}', true)">Одобрить</button><button class="btn-small danger" onclick="approveUser('${u.id}', false)">Отклонить</button>` : ''}
           <select onchange="changeRole('${u.id}', this.value)" class="filter-select" style="padding:6px 10px;font-size:12px;">
             <option value="ARTIST" ${u.role === 'ARTIST' ? 'selected' : ''}>ARTIST</option>
             <option value="MODERATOR" ${u.role === 'MODERATOR' ? 'selected' : ''}>MODERATOR</option>
@@ -100,6 +105,22 @@ async function loadUsers() {
     tbody.innerHTML = `<tr><td colspan="6">${error.message}</td></tr>`;
   }
 }
+
+window.approveUser = async function(id, approved) {
+  if (!confirm(approved ? 'Одобрить этого пользователя?' : 'Отклонить заявку?')) return;
+
+  try {
+    await api(`/admin/users/${id}/approve`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ approved })
+    });
+    loadUsers();
+    loadOverview();
+  } catch (error) {
+    alert(error.message);
+  }
+};
 
 window.changeRole = async function(id, role) {
   try {

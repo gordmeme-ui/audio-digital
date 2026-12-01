@@ -13,10 +13,12 @@ router.get('/dashboard', auth, authorize('ADMINISTRATOR'), async (req, res) => {
     const totalUsers = await global.pool.query('SELECT COUNT(*)::int as count FROM users');
     const totalReleases = await global.pool.query('SELECT COUNT(*)::int as count FROM releases');
     const newsCount = await global.pool.query('SELECT COUNT(*)::int as count FROM news');
+    const pendingUsers = await global.pool.query('SELECT COUNT(*)::int as count FROM users WHERE is_approved = FALSE');
 
     res.json({
       users: userStats.rows,
       totalUsers: totalUsers.rows[0].count,
+      pendingUsers: pendingUsers.rows[0].count,
       releases: releaseStats.rows,
       totalReleases: totalReleases.rows[0].count,
       newsCount: newsCount.rows[0].count
@@ -31,11 +33,45 @@ router.get('/dashboard', auth, authorize('ADMINISTRATOR'), async (req, res) => {
 router.get('/users', auth, authorize('ADMINISTRATOR'), async (req, res) => {
   try {
     const result = await global.pool.query(
-      'SELECT id, name, email, role, is_active, is_email_verified, created_at FROM users ORDER BY created_at DESC'
+      'SELECT id, name, email, role, is_active, is_approved, is_email_verified, created_at FROM users ORDER BY is_approved ASC, created_at DESC'
     );
     res.json({ users: result.rows });
   } catch (error) {
     console.error('Ошибка:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
+// Одобрение / отклонение заявки артиста
+router.patch('/users/:id/approve', auth, authorize('ADMINISTRATOR'), async (req, res) => {
+  try {
+    const { approved } = req.body;
+    const isApproved = approved !== false;
+
+    const result = await global.pool.query(
+      'UPDATE users SET is_approved = $1, is_active = $2, updated_at = NOW() WHERE id = $3 RETURNING id, name, email, is_approved, is_active',
+      [isApproved, isApproved, req.params.id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'Пользователь не найден.' });
+    }
+
+    const target = result.rows[0];
+
+    await global.pool.query(
+      `INSERT INTO notifications (id, user_id, title, message, type) VALUES ($1, $2, $3, $4, $5)`,
+      [global.uuidv4(), target.id,
+       isApproved ? 'Аккаунт одобрен' : 'Аккаунт отклонён',
+       isApproved ? 'Ваш аккаунт одобрен. Теперь вы можете войти в личный кабинет.' : 'Ваша заявка отклонена администратором.',
+       isApproved ? 'success' : 'error']
+    );
+
+    await logAction(req.user.id, isApproved ? `Одобрен пользователь: ${target.email}` : `Отклонён пользователь: ${target.email}`, target.id, 'user');
+
+    res.json({ message: isApproved ? 'Пользователь одобрен' : 'Заявка отклонена', user: target });
+  } catch (error) {
+    console.error('Ошибка одобрения пользователя:', error);
     res.status(500).json({ message: 'Ошибка сервера.' });
   }
 });
@@ -126,7 +162,7 @@ router.post('/staff', auth, authorize('ADMINISTRATOR'), async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, process.env.BCRYPT_SALT_ROUNDS || 12);
 
     const result = await global.pool.query(
-      'INSERT INTO users (id, name, email, password, role, is_email_verified) VALUES ($1, $2, $3, $4, $5, TRUE) RETURNING id, name, email, role',
+      'INSERT INTO users (id, name, email, password, role, is_email_verified, is_approved) VALUES ($1, $2, $3, $4, $5, TRUE, TRUE) RETURNING id, name, email, role',
       [global.uuidv4(), name, email, hashedPassword, role]
     );
 

@@ -38,6 +38,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  document.getElementById('footer-year').textContent = new Date().getFullYear();
+
   console.log('AUDIO DIGITAL сайт загружен');
 
   // Загрузка новостей с сервера

@@ -34,20 +34,14 @@ router.post('/register', async (req, res) => {
     await user.hashPassword();
 
     const result = await global.pool.query(
-      'INSERT INTO users (id, name, email, password, role) VALUES ($1, $2, $3, $4, $5) RETURNING id, name, email, role',
+      'INSERT INTO users (id, name, email, password, role) VALUES ($1, $2, $3, $4, $5) RETURNING id, name, email, role, is_approved',
       [user.id, user.name, user.email, user.password, user.role]
     );
 
-    // Generate JWT token
-    const token = jwt.sign(
-      { id: result.rows[0].id, role: result.rows[0].role, name: result.rows[0].name },
-      process.env.JWT_SECRET || 'audio-digital-secret-key-2024',
-      { expiresIn: process.env.JWT_EXPIRE || '30d' }
-    );
-
+    // Доступ открывается после одобрения администратором
     res.status(201).json({
-      message: 'Account created successfully',
-      token,
+      message: 'Аккаунт создан. Ожидайте одобрения администратором.',
+      approved: result.rows[0].is_approved,
       user: {
         id: result.rows[0].id,
         name: result.rows[0].name,
@@ -88,6 +82,10 @@ router.post('/login', async (req, res) => {
 
     if (result.rows[0].is_active === false) {
       return res.status(403).json({ message: 'Аккаунт заблокирован.' });
+    }
+
+    if (result.rows[0].is_approved === false) {
+      return res.status(403).json({ message: 'Аккаунт ожидает одобрения администратором.' });
     }
 
     const token = jwt.sign(

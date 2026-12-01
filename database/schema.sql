@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS users (
   password VARCHAR(255) NOT NULL,
   role VARCHAR(50) NOT NULL DEFAULT 'ARTIST' CHECK (role IN ('ARTIST', 'MODERATOR', 'ADMINISTRATOR')),
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  is_approved BOOLEAN NOT NULL DEFAULT FALSE,
   is_email_verified BOOLEAN NOT NULL DEFAULT FALSE,
   reset_token VARCHAR(255),
   reset_token_expires TIMESTAMP,
@@ -56,6 +57,10 @@ CREATE TABLE IF NOT EXISTS releases (
   updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
   reviewed_at TIMESTAMP
 );
+
+-- Одобрение пользователей добавляется и на существующей базе
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_approved BOOLEAN NOT NULL DEFAULT FALSE;
+UPDATE users SET is_approved = TRUE WHERE role IN ('ADMINISTRATOR', 'MODERATOR');
 
 -- Fast Track: колонки добавляются и на существующей базе
 ALTER TABLE releases ADD COLUMN IF NOT EXISTS is_fast_track BOOLEAN NOT NULL DEFAULT FALSE;
@@ -153,24 +158,26 @@ INSERT INTO settings (key, value) VALUES
 ON CONFLICT (key) DO NOTHING;
 
 -- Создание администратора по умолчанию (пароль: admin12345)
-INSERT INTO users (id, name, email, password, role, is_email_verified) 
+INSERT INTO users (id, name, email, password, role, is_email_verified, is_approved) 
 VALUES (
   uuid_generate_v4(),
   'Администратор',
   'admin@audiodigital.ru',
   '$2b$12$Qd7eMZ.KheehwFuPRWCzsed9sgcRPHOSgu/NJHf1hPFJhDO8V7UVK',
   'ADMINISTRATOR',
+  TRUE,
   TRUE
 ) ON CONFLICT (email) DO NOTHING;
 
 -- Создание модератора по умолчанию (пароль: moderator12345)
-INSERT INTO users (id, name, email, password, role, is_email_verified) 
+INSERT INTO users (id, name, email, password, role, is_email_verified, is_approved) 
 VALUES (
   uuid_generate_v4(),
   'Модератор',
   'moderator@audiodigital.ru',
   '$2b$12$bn2eGEpuwE7cYdhTG/aEGeRueCEBLe3pAoC6gBjGtRybPD1Ljwb/6',
   'MODERATOR',
+  TRUE,
   TRUE
 ) ON CONFLICT (email) DO NOTHING;
 
