@@ -6,6 +6,7 @@ function showMessage(text, type) {
   const el = document.getElementById('auth-message');
   el.textContent = text;
   el.className = `auth-message ${type}`;
+  el.style.display = 'block';
 }
 
 function switchMode(mode) {

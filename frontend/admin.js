@@ -363,10 +363,12 @@ window.saveSetting = async function(key) {
     const el = document.getElementById('settings-message');
     el.textContent = 'Настройка сохранена';
     el.className = 'auth-message success';
+    el.style.display = 'block';
   } catch (error) {
     const el = document.getElementById('settings-message');
     el.textContent = error.message;
     el.className = 'auth-message error';
+    el.style.display = 'block';
   }
 };
 
