@@ -134,6 +134,7 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 
 -- Индексы
+CREATE UNIQUE INDEX IF NOT EXISTS idx_news_title ON news(title);
 CREATE INDEX IF NOT EXISTS idx_releases_artist ON releases(artist_id);
 CREATE INDEX IF NOT EXISTS idx_releases_status ON releases(status);
 CREATE INDEX IF NOT EXISTS idx_releases_created ON releases(created_at DESC);

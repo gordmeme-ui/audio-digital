@@ -1,5 +1,6 @@
 const express = require('express');
 const path = require('path');
+const fs = require('fs');
 const { Pool } = require('pg');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -68,8 +69,26 @@ app.get('/{*splat}', (req, res, next) => {
 
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+// Схема применяется автоматически при каждом запуске (идемпотентно)
+async function initDatabase() {
+  if (!process.env.DATABASE_URL) {
+    console.warn('DATABASE_URL не задан — подключение к базе недоступно');
+    return;
+  }
+
+  try {
+    const sql = fs.readFileSync(path.join(__dirname, '../database/schema.sql'), 'utf8');
+    await pool.query(sql);
+    console.log('Схема базы данных применена автоматически');
+  } catch (error) {
+    console.error('Ошибка применения схемы БД:', error.message);
+  }
+}
+
+initDatabase().finally(() => {
+  app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+  });
 });
 
 module.exports = app;
