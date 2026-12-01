@@ -83,7 +83,17 @@ global.uuidv4 = uuidv4;
 const app = express();
 
 // Middleware
-app.use(helmet());
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+      'script-src': ["'self'", "'unsafe-inline'"],
+      'script-src-attr': ["'unsafe-inline'"],
+      'img-src': ["'self'", 'data:', 'https:'],
+      'connect-src': ["'self'", 'https://api.telegram.org']
+    }
+  }
+}));
 app.use(cors());
 app.use(express.json());
 app.use(morgan('combined'));
