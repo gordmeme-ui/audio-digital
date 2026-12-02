@@ -116,13 +116,39 @@ app.get('/health', (req, res) => {
   res.json({ status: 'OK', message: 'AUDIO DIGITAL API is running' });
 });
 
+// SEO: подставляем название и описание из настроек платформы
+async function renderSeoPage(res, filename) {
+  const filePath = path.resolve(__dirname, '../frontend', filename);
+  let html = fs.readFileSync(filePath, 'utf8');
+
+  let siteName = 'AUDIO DIGITAL';
+  let siteDescription = 'Музыкальный дистрибьютор AUDIO DIGITAL';
+
+  try {
+    const result = await pool.query("SELECT key, value FROM settings WHERE key IN ('site_name', 'site_description')");
+    const values = {};
+    result.rows.forEach(row => {
+      try { values[row.key] = JSON.parse(row.value); } catch (e) { values[row.key] = row.value; }
+    });
+    if (values.site_name) siteName = values.site_name;
+    if (values.site_description) siteDescription = values.site_description;
+  } catch (error) {
+    console.error('Не удалось загрузить SEO-настройки:', error.message);
+  }
+
+  html = html
+    .replaceAll('{{SITE_NAME}}', siteName)
+    .replaceAll('{{SITE_DESCRIPTION}}', siteDescription);
+
+  res.type('html').send(html);
+}
+
+app.get('/', (req, res) => renderSeoPage(res, 'index.html'));
+
+app.get('/music', (req, res) => renderSeoPage(res, 'music.html'));
+
 // Раздача фронтенда (работает и в разработке, и в продакшене)
 app.use(express.static(path.join(__dirname, '../frontend')));
-
-// Musical page
-app.get('/music', (req, res) => {
-  res.sendFile(path.resolve(__dirname, '../frontend', 'music.html'));
-});
 
 // SPA-fallback: любые не-API пути отдают главную страницу
 app.get('/{*splat}', (req, res, next) => {
