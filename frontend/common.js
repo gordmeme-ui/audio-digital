@@ -30,6 +30,42 @@ function statusCssClass(status) {
 }
 
 // Встроенное подтверждение вместо window.confirm (не блокируется браузером)
+// Если пользователь вошёл — в шапке показываем «Кабинет» и «Выйти»
+function syncAuthHeader() {
+  const token = localStorage.getItem('token');
+  if (!token) return;
+
+  const user = JSON.parse(localStorage.getItem('user') || '{}');
+  const authBox = document.querySelector('.auth-buttons');
+  const nav = document.querySelector('.nav-links');
+
+  if (authBox && (authBox.querySelector('.btn-login') || authBox.querySelector('.btn-register'))) {
+    authBox.innerHTML = `
+      <a href="/dashboard.html" class="btn-register">Кабинет</a>
+      <button class="btn-login" id="common-logout">Выйти</button>`;
+
+    document.getElementById('common-logout').addEventListener('click', () => {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.href = '/';
+    });
+  }
+
+  if (nav && !nav.querySelector('.account-link')) {
+    const link = document.createElement('a');
+    link.href = '/dashboard.html';
+    link.className = 'account-link';
+    link.textContent = 'Кабинет';
+    nav.appendChild(link);
+  }
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', syncAuthHeader);
+} else {
+  syncAuthHeader();
+}
+
 function adConfirm(message) {
   return new Promise(resolve => {
     let overlay = document.getElementById('ad-confirm-overlay');
