@@ -118,6 +118,11 @@ app.get('/health', (req, res) => {
 // Раздача фронтенда (работает и в разработке, и в продакшене)
 app.use(express.static(path.join(__dirname, '../frontend')));
 
+// Musical page
+app.get('/music', (req, res) => {
+  res.sendFile(path.resolve(__dirname, '../frontend', 'music.html'));
+});
+
 // SPA-fallback: любые не-API пути отдают главную страницу
 app.get('/{*splat}', (req, res, next) => {
   if (req.path.startsWith('/api/') || req.path.startsWith('/uploads/')) {
