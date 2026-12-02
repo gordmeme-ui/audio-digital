@@ -1,24 +1,8 @@
-// Новогодняя версия сайта: старая остаётся по умолчанию
+// Новогодняя версия AUDIO DIGITAL — включена постоянно
 (function () {
-  const KEY = 'audio-digital-ny';
-  let enabled = localStorage.getItem(KEY) === '1';
-
-  function addToggle() {
-    if (document.getElementById('ny-toggle')) return;
-
-    const btn = document.createElement('button');
-    btn.id = 'ny-toggle';
-    btn.className = 'ny-toggle';
-    btn.type = 'button';
-    btn.textContent = enabled ? '🎄 Обычная версия' : '🎄 Новогодняя версия';
-
-    btn.addEventListener('click', () => {
-      localStorage.setItem(KEY, enabled ? '0' : '1');
-      window.location.reload();
-    });
-
-    document.body.appendChild(btn);
-  }
+  // Старая версия доступна по URL с параметром ?old=1 (например, /?old=1 или /music?old=1)
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('old') === '1') return;
 
   function addStyles() {
     if (document.getElementById('ny-stylesheet')) return;
@@ -69,12 +53,9 @@
   }
 
   function init() {
-    if (enabled) {
-      addStyles();
-      addGarland();
-      addSnow();
-    }
-    addToggle();
+    addStyles();
+    addGarland();
+    addSnow();
   }
 
   if (document.readyState === 'loading') {
