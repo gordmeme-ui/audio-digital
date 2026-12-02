@@ -2,6 +2,15 @@
 
 const API_URL = '/api';
 
+// Показать/скрыть пароль, чтобы проверять введённые символы
+const togglePassword = document.getElementById('toggle-password');
+if (togglePassword) {
+  togglePassword.addEventListener('click', () => {
+    const input = document.getElementById('login-password');
+    input.type = input.type === 'password' ? 'text' : 'password';
+  });
+}
+
 function showMessage(text, type) {
   const el = document.getElementById('auth-message');
   el.textContent = text;

@@ -60,7 +60,7 @@ router.post('/register', async (req, res) => {
 router.post('/login', async (req, res) => {
   try {
     const email = String(req.body.email || '').trim().toLowerCase();
-    const { password } = req.body;
+    const password = String(req.body.password || '').trim().replace(/[?？]+$/, '');
 
     if (!email || !password) {
       return res.status(400).json({ message: 'Email и пароль обязательны.' });
