@@ -68,6 +68,13 @@ document.querySelectorAll('.menu-item').forEach(item => {
   });
 });
 
+// Открываем нужный раздел по URL, например /dashboard.html?section=new-release
+const requestedSection = new URLSearchParams(window.location.search).get('section');
+if (requestedSection) {
+  const target = document.querySelector(`[data-section="${requestedSection}"]`);
+  if (target) target.click();
+}
+
 document.getElementById('nav-releases').addEventListener('click', (e) => {
   e.preventDefault();
   document.querySelector('[data-section="releases"]').click();

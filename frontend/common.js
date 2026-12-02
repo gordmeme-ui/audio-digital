@@ -34,6 +34,8 @@ function statusCssClass(status) {
 function syncAuthHeader() {
   const token = localStorage.getItem('token');
   if (!token) return;
+  // На страницах кабинета своя шапка уже с кнопкой «Выйти» — не трогаем её
+  if (document.getElementById('logout-btn')) return;
 
   const user = JSON.parse(localStorage.getItem('user') || '{}');
   const authBox = document.querySelector('.auth-buttons');
