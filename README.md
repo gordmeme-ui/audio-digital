@@ -30,6 +30,7 @@ database/
   schema.sql            - полная схема БД + начальные данные
 frontend/
   index.html            - главная страница
+  music.html            - страница «Слушать музыку» (/music) с плеером
   auth.html             - вход, регистрация, восстановление пароля
   dashboard.html        - личный кабинет артиста
   moderator.html        - панель модератора
@@ -108,6 +109,11 @@ frontend/
 | POST | `/api/auth/login` | вход |
 | POST | `/api/auth/forgot-password` | запрос сброса пароля |
 | POST | `/api/auth/reset-password/:token` | новый пароль |
+| GET | `/api/music/releases` | одобренные релизы для страницы «Слушать» |
+| GET | `/api/music/popular` | популярные треки |
+| GET | `/api/music/new` | новые релизы |
+| GET | `/api/music/release/:id` | релиз + счётчик прослушиваний |
+| GET | `/api/music/artist/:id` | страница исполнителя |
 | GET | `/api/artists/profile` | профиль |
 | PUT | `/api/artists/profile` | обновление профиля |
 | GET/POST | `/api/artists/releases` | список / создание релиза |

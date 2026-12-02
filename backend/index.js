@@ -105,6 +105,7 @@ app.use('/api/auth', require('./routes/authRoutes'));
 app.use('/api/moderation', require('./routes/moderationRoutes'));
 app.use('/api/admin', require('./routes/adminRoutes'));
 app.use('/api/news', require('./routes/newsRoutes'));
+app.use('/api/music', require('./routes/musicRoutes'));
 
 // Раздача загруженных файлов
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
