@@ -41,9 +41,19 @@ function syncAuthHeader() {
   const authBox = document.querySelector('.auth-buttons');
   const nav = document.querySelector('.nav-links');
 
+  let cabinetUrl = '/dashboard.html';
+  let cabinetLabel = 'Кабинет';
+  if (user.role === 'OWNER' || user.role === 'ADMINISTRATOR') {
+    cabinetUrl = '/admin.html';
+    cabinetLabel = 'Админка';
+  } else if (user.role === 'MODERATOR' || user.role === 'A_AND_R') {
+    cabinetUrl = '/moderator.html';
+    cabinetLabel = 'Модерация';
+  }
+
   if (authBox && (authBox.querySelector('.btn-login') || authBox.querySelector('.btn-register'))) {
     authBox.innerHTML = `
-      <a href="/dashboard.html" class="btn-register">Кабинет</a>
+      <a href="${cabinetUrl}" class="btn-register">${cabinetLabel}</a>
       <button class="btn-login" id="common-logout">Выйти</button>`;
 
     document.getElementById('common-logout').addEventListener('click', () => {
@@ -55,9 +65,9 @@ function syncAuthHeader() {
 
   if (nav && !nav.querySelector('.account-link')) {
     const link = document.createElement('a');
-    link.href = '/dashboard.html';
+    link.href = cabinetUrl;
     link.className = 'account-link';
-    link.textContent = 'Кабинет';
+    link.textContent = cabinetLabel;
     nav.appendChild(link);
   }
 }

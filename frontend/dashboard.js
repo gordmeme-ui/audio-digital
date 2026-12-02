@@ -212,7 +212,6 @@ document.getElementById('release-form').addEventListener('submit', async (e) => 
   formData.append('type', document.getElementById('release-type').value);
   formData.append('genre', document.getElementById('release-genre').value);
   formData.append('releaseDate', document.getElementById('release-date').value);
-  formData.append('label', document.getElementById('release-label').value);
   formData.append('catalogNumber', document.getElementById('release-catalog').value);
   formData.append('description', document.getElementById('release-description').value);
 
@@ -255,7 +254,6 @@ document.getElementById('btn-save-draft').addEventListener('click', async () => 
   formData.append('type', document.getElementById('release-type').value);
   formData.append('genre', document.getElementById('release-genre').value);
   formData.append('releaseDate', document.getElementById('release-date').value);
-  formData.append('label', document.getElementById('release-label').value);
   formData.append('catalogNumber', document.getElementById('release-catalog').value);
   formData.append('description', document.getElementById('release-description').value);
   formData.append('status', 'Draft');

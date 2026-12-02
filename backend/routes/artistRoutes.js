@@ -104,7 +104,7 @@ router.post('/releases', auth, upload.uploadReleaseFiles, handleUploadError, val
       `INSERT INTO releases (id, title, artist_id, artist_name, genre, type, release_date, description, label, catalog_number, status, file_url, cover_url, file_name, cover_name) 
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING *`,
       [global.uuidv4(), title, req.user.id, artistName || req.user.name, genre, type || 'Single',
-       releaseDate || new Date(), description, label, catalogNumber, releaseStatus, audioUrl, coverUrl, audioName, coverName]
+       releaseDate || new Date(), description, label || 'AUDIO DIGITAL', catalogNumber, releaseStatus, audioUrl, coverUrl, audioName, coverName]
     );
 
     // Уведомление
