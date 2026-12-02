@@ -30,7 +30,7 @@ router.get('/dashboard', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, 
 });
 
 // ========== ПОЛЬЗОВАТЕЛИ ==========
-router.get('/users', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, res) => {
+router.get('/users', auth, authorize('OWNER', 'ADMINISTRATOR', 'A_AND_R'), async (req, res) => {
   try {
     const result = await global.pool.query(
       'SELECT id, name, email, role, is_active, is_approved, is_email_verified, created_at FROM users ORDER BY is_approved ASC, created_at DESC'
@@ -146,7 +146,7 @@ router.patch('/users/:id/block', auth, authorize('OWNER', 'ADMINISTRATOR'), asyn
 router.patch('/users/:id/role', auth, isOwner, async (req, res) => {
   try {
     const { role } = req.body;
-    const allowedRoles = ['ARTIST', 'MODERATOR', 'ADMINISTRATOR', 'OWNER'];
+    const allowedRoles = ['ARTIST', 'MODERATOR', 'ADMINISTRATOR', 'OWNER', 'A_AND_R'];
 
     if (!allowedRoles.includes(role)) {
       return res.status(400).json({ message: 'Недопустимая роль.' });
@@ -217,7 +217,7 @@ router.post('/staff', auth, isOwner, async (req, res) => {
   try {
     const { name, password, role } = req.body;
     const email = String(req.body.email || '').trim().toLowerCase();
-    const allowedRoles = ['MODERATOR', 'ADMINISTRATOR'];
+    const allowedRoles = ['MODERATOR', 'ADMINISTRATOR', 'A_AND_R'];
 
     if (!name || !email || !password) {
       return res.status(400).json({ message: 'Имя, email и пароль обязательны.' });
@@ -249,7 +249,7 @@ router.post('/staff', auth, isOwner, async (req, res) => {
 });
 
 // ========== РЕЛИЗЫ ==========
-router.get('/releases', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, res) => {
+router.get('/releases', auth, authorize('OWNER', 'ADMINISTRATOR', 'A_AND_R'), async (req, res) => {
   try {
     const { status } = req.query;
     let query = 'SELECT r.*, r.is_fast_track, u.name as artist, u.email as artist_email FROM releases r JOIN users u ON r.artist_id = u.id';

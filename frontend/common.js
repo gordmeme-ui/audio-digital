@@ -13,6 +13,7 @@ const ROLE_LABELS = {
   OWNER: 'Владелец',
   ADMINISTRATOR: 'Админ',
   MODERATOR: 'Модератор',
+  A_AND_R: 'A&R',
   ARTIST: 'Артист'
 };
 

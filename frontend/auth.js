@@ -88,8 +88,15 @@ document.getElementById('register-form').addEventListener('submit', async (e) =>
       return;
     }
 
-    showMessage(data.message || 'Аккаунт создан. Ожидайте одобрения администратором.', 'success');
-    document.getElementById('register-form').reset();
+    showMessage(data.message || 'Аккаунт создан.', 'success');
+
+    if (data.token) {
+      localStorage.setItem('token', data.token);
+      localStorage.setItem('user', JSON.stringify(data.user));
+      setTimeout(() => { window.location.href = '/dashboard.html'; }, 900);
+    } else {
+      document.getElementById('register-form').reset();
+    }
   } catch (error) {
     showMessage('Ошибка соединения с сервером', 'error');
   }
@@ -125,7 +132,7 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
     setTimeout(() => {
       if (role === 'OWNER' || role === 'ADMINISTRATOR') {
         window.location.href = '/admin.html';
-      } else if (role === 'MODERATOR') {
+      } else if (role === 'MODERATOR' || role === 'A_AND_R') {
         window.location.href = '/moderator.html';
       } else {
         window.location.href = '/dashboard.html';

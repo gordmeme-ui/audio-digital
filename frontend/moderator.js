@@ -3,9 +3,10 @@
 const API_URL = '/api';
 const token = localStorage.getItem('token');
 const user = JSON.parse(localStorage.getItem('user') || '{}');
+const isAR = user.role === 'A_AND_R';
 
 if (!token) window.location.href = '/auth.html';
-if (user.role && !['OWNER', 'ADMINISTRATOR', 'MODERATOR'].includes(user.role)) {
+if (user.role && !['OWNER', 'ADMINISTRATOR', 'MODERATOR', 'A_AND_R'].includes(user.role)) {
   window.location.href = '/dashboard.html';
 }
 
@@ -89,8 +90,8 @@ window.reviewRelease = async function(id) {
     const data = await api(`/moderation/review/${id}`);
     const r = data.release;
 
-    // Берем релиз на проверку, если он в статусе Pending
-    if (r.status === 'Pending') {
+    // Берем релиз на проверку, если он в статусе Pending (только модератор)
+    if (r.status === 'Pending' && !isAR) {
       try { await api(`/moderation/review/${id}/start`, { method: 'POST' }); } catch (e) {}
     }
 
@@ -114,19 +115,47 @@ window.reviewRelease = async function(id) {
         ${r.file_url ? `<div style="margin-top:20px;"><strong>Аудиофайл:</strong><br><audio controls src="${escapeHtml(r.file_url)}" style="width:100%;margin-top:10px;"></audio></div>` : `<p style="color:var(--text-muted);margin-top:20px;">Аудиофайл не загружен</p>`}
 
         <div class="form-group" style="margin-top:24px;">
-          <label for="mod-comment">Комментарий модератора</label>
-          <textarea id="mod-comment" rows="4" placeholder="Комментарий обязателен при отклонении"></textarea>
+          <label for="mod-comment">${isAR ? 'Комментарий A&R для артиста' : 'Комментарий модератора'}</label>
+          <textarea id="mod-comment" rows="4" placeholder="${isAR ? 'Ваш комментарий увидит артист' : 'Комментарий обязателен при отклонении'}"></textarea>
         </div>
 
         <div class="form-actions" style="display:flex;gap:12px;">
-          <button class="btn-primary" onclick="moderate('${r.id}', 'approve')">✅ Одобрить</button>
-          <button class="btn-small danger" style="padding:16px 24px;" onclick="moderate('${r.id}', 'reject')">❌ Отклонить</button>
-          <button class="btn-secondary" onclick="deliver('${r.id}')">📦 Доставить</button>
+          ${isAR
+            ? `<button class="btn-primary" onclick="sendARComment('${r.id}')">💬 Отправить комментарий</button>`
+            : `<button class="btn-primary" onclick="moderate('${r.id}', 'approve')">✅ Одобрить</button>
+               <button class="btn-small danger" style="padding:16px 24px;" onclick="moderate('${r.id}', 'reject')">❌ Отклонить</button>
+               <button class="btn-secondary" onclick="deliver('${r.id}')">📦 Доставить</button>`}
         </div>
         <div id="mod-message" class="auth-message"></div>
       </div>`;
   } catch (error) {
     document.getElementById('review-content').innerHTML = `<div class="empty-state">${error.message}</div>`;
+  }
+};
+
+window.sendARComment = async function(id) {
+  const comment = document.getElementById('mod-comment').value.trim();
+  if (!comment) {
+    const el = document.getElementById('mod-message');
+    el.textContent = 'Введите комментарий';
+    el.className = 'auth-message error';
+    el.style.display = 'block';
+    return;
+  }
+
+  try {
+    await api(`/moderation/comments/${id}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ comment })
+    });
+    const el = document.getElementById('mod-message');
+    el.textContent = 'Комментарий отправлен артисту';
+    el.className = 'auth-message success';
+    el.style.display = 'block';
+    document.getElementById('mod-comment').value = '';
+  } catch (error) {
+    alert(error.message);
   }
 };
 

@@ -98,6 +98,7 @@ async function loadUsers() {
           <select onchange="changeRole('${u.id}', this.value)" class="filter-select" style="padding:6px 10px;font-size:12px;">
             <option value="ARTIST" ${u.role === 'ARTIST' ? 'selected' : ''}>Артист</option>
             <option value="MODERATOR" ${u.role === 'MODERATOR' ? 'selected' : ''}>Модератор</option>
+            <option value="A_AND_R" ${u.role === 'A_AND_R' ? 'selected' : ''}>A&R</option>
             <option value="ADMINISTRATOR" ${u.role === 'ADMINISTRATOR' ? 'selected' : ''}>Админ</option>
             <option value="OWNER" ${u.role === 'OWNER' ? 'selected' : ''}>Владелец</option>
           </select>

@@ -5,7 +5,7 @@ const { authorize } = require('../middleware/auth');
 const { sendReleasePost } = require('../services/telegram');
 
 // Получить релизы на модерации
-router.get('/pending', auth, authorize('OWNER', 'ADMINISTRATOR', 'MODERATOR'), async (req, res) => {
+router.get('/pending', auth, authorize('OWNER', 'ADMINISTRATOR', 'MODERATOR', 'A_AND_R'), async (req, res) => {
   try {
     const result = await global.pool.query(
       `SELECT r.id, r.title, r.artist_id, r.artist_name, r.genre, r.type, r.release_date, r.status, r.created_at,
@@ -44,7 +44,7 @@ router.post('/review/:id/start', auth, authorize('OWNER', 'ADMINISTRATOR', 'MODE
 });
 
 // Получить релиз для проверки
-router.get('/review/:id', auth, authorize('OWNER', 'ADMINISTRATOR', 'MODERATOR'), async (req, res) => {
+router.get('/review/:id', auth, authorize('OWNER', 'ADMINISTRATOR', 'MODERATOR', 'A_AND_R'), async (req, res) => {
   try {
     const result = await global.pool.query(
       `SELECT r.*, u.name as artist, u.email as artist_email
@@ -161,6 +161,53 @@ router.post('/deliver/:id', auth, authorize('OWNER', 'ADMINISTRATOR', 'MODERATOR
     });
   } catch (error) {
     console.error('Ошибка:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
+// Комментарии A&R / модератора
+router.get('/comments/:id', auth, authorize('OWNER', 'ADMINISTRATOR', 'MODERATOR', 'A_AND_R'), async (req, res) => {
+  try {
+    const result = await global.pool.query(
+      `SELECT c.id, c.comment, c.created_at, u.name AS author, u.role AS author_role
+       FROM release_comments c JOIN users u ON c.author_id = u.id
+       WHERE c.release_id = $1 ORDER BY c.created_at DESC`,
+      [req.params.id]
+    );
+    res.json({ comments: result.rows });
+  } catch (error) {
+    console.error('Ошибка загрузки комментариев:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
+router.post('/comments/:id', auth, authorize('OWNER', 'ADMINISTRATOR', 'MODERATOR', 'A_AND_R'), async (req, res) => {
+  try {
+    const { comment } = req.body;
+    if (!comment || !String(comment).trim()) {
+      return res.status(400).json({ message: 'Комментарий не может быть пустым.' });
+    }
+
+    const result = await global.pool.query(
+      `INSERT INTO release_comments (id, release_id, author_id, comment)
+       VALUES ($1, $2, $3, $4) RETURNING *`,
+      [global.uuidv4(), req.params.id, req.user.id, String(comment).trim()]
+    );
+
+    const rel = await global.pool.query('SELECT artist_id, title FROM releases WHERE id = $1', [req.params.id]);
+    if (rel.rows.length > 0) {
+      await global.pool.query(
+        `INSERT INTO notifications (id, user_id, title, message, type, release_id)
+         VALUES ($1, $2, $3, $4, 'info', $5)`,
+        [global.uuidv4(), rel.rows[0].artist_id, 'Комментарий к релизу',
+         `По релизу "${rel.rows[0].title}" оставлен комментарий A&R: ${String(comment).trim()}`,
+         req.params.id]
+      );
+    }
+
+    res.status(201).json({ message: 'Комментарий добавлен', comment: result.rows[0] });
+  } catch (error) {
+    console.error('Ошибка добавления комментария:', error);
     res.status(500).json({ message: 'Ошибка сервера.' });
   }
 });

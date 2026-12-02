@@ -34,22 +34,47 @@ router.post('/register', async (req, res) => {
 
     await user.hashPassword();
 
+    // Автоодобрение включается настройкой auto_approve_users (по умолчанию включено)
+    let autoApprove = true;
+    try {
+      const setting = await global.pool.query("SELECT value FROM settings WHERE key = 'auto_approve_users'");
+      if (setting.rows.length > 0) {
+        const v = setting.rows[0].value;
+        autoApprove = typeof v === 'boolean' ? v : String(v).replace(/"/g, '') === 'true';
+      }
+    } catch (error) {
+      console.error('Не удалось прочитать auto_approve_users:', error.message);
+    }
+
     const result = await global.pool.query(
-      'INSERT INTO users (id, name, email, password, role) VALUES ($1, $2, $3, $4, $5) RETURNING id, name, email, role, is_approved',
-      [user.id, user.name, user.email, user.password, user.role]
+      'INSERT INTO users (id, name, email, password, role, is_approved) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, name, email, role, is_approved',
+      [user.id, user.name, user.email, user.password, user.role, autoApprove]
     );
 
-    // Доступ открывается после одобрения администратором
-    res.status(201).json({
-      message: 'Аккаунт создан. Ожидайте одобрения администратором.',
-      approved: result.rows[0].is_approved,
+    const created = result.rows[0];
+    const response = {
+      message: autoApprove
+        ? 'Аккаунт создан. Добро пожаловать!'
+        : 'Аккаунт создан. Ожидайте одобрения администратором.',
+      approved: created.is_approved,
       user: {
-        id: result.rows[0].id,
-        name: result.rows[0].name,
-        email: result.rows[0].email,
-        role: result.rows[0].role
+        id: created.id,
+        name: created.name,
+        email: created.email,
+        role: created.role
       }
-    });
+    };
+
+    // Если аккаунт сразу одобрен — выдаём токен, чтобы не заставлять логиниться вручную
+    if (autoApprove) {
+      response.token = jwt.sign(
+        { id: created.id, role: created.role, name: created.name },
+        process.env.JWT_SECRET || 'audio-digital-secret-key-2024',
+        { expiresIn: process.env.JWT_EXPIRE || '30d' }
+      );
+    }
+
+    res.status(201).json(response);
   } catch (error) {
     console.error('Registration error:', error);
     res.status(500).json({ message: 'Server error during registration.' });

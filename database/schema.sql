@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
   name VARCHAR(255) NOT NULL,
   email VARCHAR(255) UNIQUE NOT NULL,
   password VARCHAR(255) NOT NULL,
-  role VARCHAR(50) NOT NULL DEFAULT 'ARTIST' CHECK (role IN ('ARTIST', 'MODERATOR', 'ADMINISTRATOR', 'OWNER')),
+  role VARCHAR(50) NOT NULL DEFAULT 'ARTIST' CHECK (role IN ('ARTIST', 'MODERATOR', 'ADMINISTRATOR', 'OWNER', 'A_AND_R')),
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   is_approved BOOLEAN NOT NULL DEFAULT FALSE,
   is_email_verified BOOLEAN NOT NULL DEFAULT FALSE,
@@ -74,9 +74,9 @@ BEGIN
   END LOOP;
 END $$;
 ALTER TABLE users ADD CONSTRAINT users_role_check
-  CHECK (role IN ('ARTIST', 'MODERATOR', 'ADMINISTRATOR', 'OWNER'));
+  CHECK (role IN ('ARTIST', 'MODERATOR', 'ADMINISTRATOR', 'OWNER', 'A_AND_R'));
 
-UPDATE users SET is_approved = TRUE WHERE role IN ('OWNER', 'ADMINISTRATOR', 'MODERATOR');
+UPDATE users SET is_approved = TRUE WHERE role IN ('OWNER', 'ADMINISTRATOR', 'MODERATOR', 'A_AND_R');
 UPDATE users SET role = 'OWNER' WHERE LOWER(email) = 'audiodigitalad@gmail.com' AND role = 'ADMINISTRATOR';
 UPDATE users SET email = LOWER(email) WHERE role = 'OWNER' AND email <> LOWER(email);
 
@@ -101,6 +101,17 @@ CREATE TABLE IF NOT EXISTS release_history (
 );
 
 CREATE INDEX IF NOT EXISTS idx_release_history_release ON release_history(release_id, created_at DESC);
+
+-- Комментарии A&R к релизам
+CREATE TABLE IF NOT EXISTS release_comments (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  release_id UUID NOT NULL REFERENCES releases(id) ON DELETE CASCADE,
+  author_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  comment TEXT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_release_comments_release ON release_comments(release_id, created_at DESC);
 
 -- Fast Track: колонки добавляются и на существующей базе
 ALTER TABLE releases ADD COLUMN IF NOT EXISTS is_fast_track BOOLEAN NOT NULL DEFAULT FALSE;
@@ -193,6 +204,7 @@ INSERT INTO settings (key, value) VALUES
   ('site_description', '"Музыкальный дистрибьютор"'),
   ('moderation_enabled', 'true'),
   ('auto_approve', 'false'),
+  ('auto_approve_users', 'true'),
   ('fast_track_price', '500'),
   ('fast_track_sla_days', '2')
 ON CONFLICT (key) DO NOTHING;
