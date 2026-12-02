@@ -82,6 +82,10 @@ document.getElementById('btn-new-release').addEventListener('click', () => {
   document.querySelector('[data-section="new-release"]').click();
 });
 
+document.getElementById('btn-new-release-overview').addEventListener('click', () => {
+  document.querySelector('[data-section="new-release"]').click();
+});
+
 // Обзор
 async function loadOverview() {
   try {
