@@ -11,15 +11,16 @@
   <link rel="stylesheet" href="auth.css">
 </head>
 <body>
-  <header class="navbar">
+  <header class="navbar" id="navbar">
     <a href="/" class="logo"><img src="/assets/logo.png" alt="AUDIO DIGITAL"></a>
-    <nav class="nav-links">
+    <button class="hamburger" id="hamburger" aria-label="Меню" aria-expanded="false"><span></span><span></span><span></span></button>
+    <nav class="nav-links" id="nav-links">
       <a href="/">Главная</a>
       <a href="/music">Слушать</a>
       <a href="/">Преимущества</a>
       <a href="/">Контакты</a>
     </nav>
-    <div class="auth-buttons">
+    <div class="auth-buttons" id="auth-buttons">
       <a href="/auth.html?mode=login" class="btn-login">Вход</a>
       <a href="/auth.html?mode=register" class="btn-register">Регистрация</a>
     </div>

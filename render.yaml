@@ -22,6 +22,8 @@ services:
         sync: false
       - key: TELEGRAM_CHAT_ID
         sync: false
+      - key: MUSIC_BRIDGE_KEY
+        sync: false
 
 databases:
   - name: audio-digital-db

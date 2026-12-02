@@ -114,3 +114,67 @@ function adConfirm(message) {
     no.onclick = () => close(false);
   });
 }
+
+// Звук при входе на сайт. Браузер может заблокировать автозапуск —
+// в этом случае ждём первое действие пользователя и проигрываем сразу после него.
+function playEntrySound() {
+  const SOUND_URL = '/assets/starting-windows-hi.mp3';
+  const SESSION_KEY = 'ad-entry-sound-played';
+
+  try {
+    if (sessionStorage.getItem(SESSION_KEY)) return;
+    sessionStorage.setItem(SESSION_KEY, '1');
+  } catch (e) {
+    // sessionStorage может быть недоступен — тогда звук играет на каждой странице
+  }
+
+  const audio = new Audio(SOUND_URL);
+  audio.preload = 'auto';
+  audio.volume = 0.8;
+
+  const events = ['pointerdown', 'keydown', 'touchstart'];
+  const onFirstInteraction = () => {
+    audio.play().catch(() => {});
+    events.forEach(type => document.removeEventListener(type, onFirstInteraction));
+  };
+
+  audio.play().catch(() => {
+    events.forEach(type => document.addEventListener(type, onFirstInteraction, { once: true }));
+  });
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', playEntrySound);
+} else {
+  playEntrySound();
+}
+
+// Мобильное меню (гамбургер)
+function initHamburger() {
+  const hamburger = document.getElementById('hamburger');
+  const navbar = document.getElementById('navbar');
+  if (!hamburger || !navbar || hamburger.dataset.bound) return;
+  hamburger.dataset.bound = '1';
+  hamburger.addEventListener('click', () => {
+    const open = navbar.classList.toggle('open');
+    hamburger.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  navbar.querySelectorAll('.nav-links a, .auth-buttons a, .auth-buttons button').forEach(a => {
+    a.addEventListener('click', () => {
+      navbar.classList.remove('open');
+      hamburger.setAttribute('aria-expanded', 'false');
+    });
+  });
+  document.addEventListener('click', (e) => {
+    if (navbar.classList.contains('open') && !navbar.contains(e.target)) {
+      navbar.classList.remove('open');
+      hamburger.setAttribute('aria-expanded', 'false');
+    }
+  });
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initHamburger);
+} else {
+  initHamburger();
+}

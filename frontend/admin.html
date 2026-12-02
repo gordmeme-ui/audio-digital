@@ -9,14 +9,15 @@
   <link rel="stylesheet" href="admin.css">
 </head>
 <body>
-  <header class="navbar">
+  <header class="navbar" id="navbar">
     <a href="/" class="logo"><img src="/assets/logo.png" alt="AUDIO DIGITAL"></a> <small style="font-size:12px;color:var(--red-accent);">/ ADMIN</small>
-    <nav class="nav-links">
+    <button class="hamburger" id="hamburger" aria-label="Меню" aria-expanded="false"><span></span><span></span><span></span></button>
+    <nav class="nav-links" id="nav-links">
       <a href="/">Главная</a>
       <a href="/music">Слушать</a>
       <a href="/dashboard.html">Кабинет</a>
     </nav>
-    <div class="auth-buttons">
+    <div class="auth-buttons" id="auth-buttons">
       <a href="/dashboard.html?section=new-release" class="btn-register">➕ Создать релиз</a>
       <span class="user-name" id="header-username"></span>
       <button class="btn-login" id="logout-btn">Выйти</button>

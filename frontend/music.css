@@ -378,8 +378,6 @@ body {
 }
 
 @media (max-width: 900px) {
-  .navbar { flex-wrap: wrap; gap: 12px; padding: 14px 5%; }
-  .nav-links { order: 3; width: 100%; justify-content: center; flex-wrap: wrap; gap: 14px; }
   .music-hero h1 { font-size: 34px; }
   .player { grid-template-columns: 1fr 2fr; padding: 0 14px; gap: 10px; }
   .player-volume { display: none; }
@@ -391,5 +389,7 @@ body {
   .player-center { align-items: flex-end; }
   .player-progress { display: none; }
   .player-track img { width: 46px; height: 46px; }
-  .music-page { padding-top: 150px; }
+  .music-page { padding-top: 92px; padding-left: 14px; padding-right: 14px; }
+  .track-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .track-card { padding: 10px; }
 }
