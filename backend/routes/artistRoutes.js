@@ -5,12 +5,7 @@ const jwt = require('jsonwebtoken');
 const { auth } = require('../middleware/auth');
 const upload = require('../middleware/upload');
 const { handleUploadError, validateMagic } = require('../middleware/upload');
-
-// Вспомогательная функция для URL файла
-function fileUrl(req, file) {
-  if (!file) return null;
-  return `/uploads/${file.destination.includes('covers') ? 'covers' : file.destination.includes('avatars') ? 'avatars' : 'audio'}/${file.filename}`;
-}
+const { saveFile } = require('../services/media');
 
 // Получить профиль
 router.get('/profile', auth, async (req, res) => {
@@ -43,7 +38,7 @@ router.get('/profile', auth, async (req, res) => {
 router.put('/profile', auth, upload.uploadAvatar, handleUploadError, validateMagic, async (req, res) => {
   try {
     const { artistName, bio, country, city, label } = req.body;
-    const avatarUrl = fileUrl(req, req.file);
+    const avatarUrl = await saveFile(req.file);
 
     // Обновляем имя пользователя
     if (artistName) {
@@ -99,8 +94,8 @@ router.post('/releases', auth, upload.uploadReleaseFiles, handleUploadError, val
       return res.status(400).json({ message: 'Название релиза обязательно.' });
     }
 
-    const coverUrl = fileUrl(req, req.files?.cover?.[0]);
-    const audioUrl = fileUrl(req, req.files?.audio?.[0]);
+    const coverUrl = await saveFile(req.files?.cover?.[0]);
+    const audioUrl = await saveFile(req.files?.audio?.[0]);
     const coverName = req.files?.cover?.[0]?.originalname || null;
     const audioName = req.files?.audio?.[0]?.originalname || null;
     const releaseStatus = status === 'Draft' ? 'Draft' : 'Pending';

@@ -80,6 +80,15 @@ UPDATE users SET is_approved = TRUE WHERE role IN ('OWNER', 'ADMINISTRATOR', 'MO
 UPDATE users SET role = 'OWNER' WHERE LOWER(email) = 'audiodigitalad@gmail.com' AND role = 'ADMINISTRATOR';
 UPDATE users SET email = LOWER(email) WHERE role = 'OWNER' AND email <> LOWER(email);
 
+-- Файлы (аудио, обложки, аватары) хранятся в БД, чтобы не теряться при рестарте Render
+CREATE TABLE IF NOT EXISTS media_files (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  data BYTEA NOT NULL,
+  mime VARCHAR(100),
+  filename VARCHAR(255),
+  created_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
 -- История изменений статусов релизов
 CREATE TABLE IF NOT EXISTS release_history (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
