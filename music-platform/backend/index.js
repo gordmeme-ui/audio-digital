@@ -44,7 +44,7 @@ async function initDb() {
 }
 
 function sign(user) {
-  return jwt.sign({ id: user.id, email: user.email, name: user.name }, JWT_SECRET, { expiresIn: '30d' });
+  return jwt.sign({ id: user.id, email: user.email, name: user.name, role: user.role || 'USER' }, JWT_SECRET, { expiresIn: '30d' });
 }
 
 function auth(req, res, next) {
@@ -75,14 +75,32 @@ async function bridgeFetch(p) {
   return data;
 }
 
+async function getLocalReleases() {
+  if (!pool) return [];
+  try {
+    const r = await pool.query("SELECT id,title,artist_name,genre,cover,audio,duration,status,created_at FROM music_releases WHERE status='published' ORDER BY created_at DESC LIMIT 200");
+    return r.rows.map(x => ({
+      id: x.id, title: x.title, artistId: 'local-'+(x.artist_name||'artist'), artistName: x.artist_name,
+      genre: x.genre || 'Без жанра', type: 'Single', releaseDate: x.created_at, description: '',
+      label: 'AUDIO DIGITAL MUSIC', coverUrl: x.cover, audioUrl: x.audio, views: 0, likes: 0,
+      status: x.status, createdAt: x.created_at, source: 'local'
+    }));
+  } catch (e) { console.error('Local releases error:', e.message); return []; }
+}
+
 async function getCatalog(force = false) {
   if (!force && catalogCache.releases.length && Date.now() - catalogCache.at < CACHE_TTL) {
     return catalogCache.releases;
   }
-  const data = await bridgeFetch('/releases');
-  const releases = Array.isArray(data.releases) ? data.releases : [];
-  catalogCache = { at: Date.now(), releases };
-  return releases;
+  let releases = [];
+  try {
+    const data = await bridgeFetch('/releases');
+    releases = Array.isArray(data.releases) ? data.releases : [];
+  } catch (e) { console.error('Bridge catalog error:', e.message); }
+  const local = await getLocalReleases();
+  const merged = [...local, ...releases];
+  catalogCache = { at: Date.now(), releases: merged };
+  return merged;
 }
 
 function shapeRelease(r) {
@@ -110,8 +128,14 @@ app.use(cors());
 app.use(express.json());
 
 // --- Auth ---
+function dbReady(res) {
+  if (!pool) { res.status(503).json({ message: 'База данных не подключена. Проверьте DATABASE_URL.' }); return false; }
+  return true;
+}
+
 app.post('/api/auth/register', async (req, res) => {
   try {
+    if (!dbReady(res)) return;
     const { name, email, password } = req.body || {};
     if (!name || !email || !password) return res.status(400).json({ message: 'Имя, email и пароль обязательны.' });
     if (String(password).length < 6) return res.status(400).json({ message: 'Пароль должен быть не менее 6 символов.' });
@@ -119,25 +143,28 @@ app.post('/api/auth/register', async (req, res) => {
     if (exists.rows.length) return res.status(409).json({ message: 'Пользователь с таким email уже существует.' });
     const id = crypto.randomUUID();
     const hash = await bcrypt.hash(password, 10);
-    await pool.query('INSERT INTO music_users (id, name, email, password) VALUES ($1,$2,$3,$4)', [id, name.trim(), email.trim().toLowerCase(), hash]);
-    const user = { id, name: name.trim(), email: email.trim().toLowerCase() };
+    const ownerCheck = await pool.query("SELECT 1 FROM music_users WHERE role='OWNER' LIMIT 1");
+    const role = ownerCheck.rows.length ? 'USER' : 'OWNER';
+    await pool.query('INSERT INTO music_users (id, name, email, password, role) VALUES ($1,$2,$3,$4,$5)', [id, name.trim(), email.trim().toLowerCase(), hash, role]);
+    const user = { id, name: name.trim(), email: email.trim().toLowerCase(), role };
     res.json({ token: sign(user), user });
   } catch (e) {
     console.error('Register error:', e);
-    res.status(500).json({ message: 'Ошибка сервера.' });
+    res.status(500).json({ message: 'Ошибка сервера: ' + (e.message || 'неизвестная ошибка') });
   }
 });
 
 app.post('/api/auth/login', async (req, res) => {
   try {
+    if (!dbReady(res)) return;
     const { email, password } = req.body || {};
     if (!email || !password) return res.status(400).json({ message: 'Email и пароль обязательны.' });
-    const r = await pool.query('SELECT id, name, email, password FROM music_users WHERE LOWER(email)=LOWER($1)', [email]);
+    const r = await pool.query('SELECT id, name, email, password, role FROM music_users WHERE LOWER(email)=LOWER($1)', [email]);
     if (!r.rows.length) return res.status(401).json({ message: 'Неверный email или пароль.' });
     const u = r.rows[0];
     const ok = await bcrypt.compare(password, u.password);
     if (!ok) return res.status(401).json({ message: 'Неверный email или пароль.' });
-    const user = { id: u.id, name: u.name, email: u.email };
+    const user = { id: u.id, name: u.name, email: u.email, role: u.role || 'USER' };
     res.json({ token: sign(user), user });
   } catch (e) {
     console.error('Login error:', e);
@@ -147,7 +174,8 @@ app.post('/api/auth/login', async (req, res) => {
 
 app.get('/api/auth/me', auth, async (req, res) => {
   try {
-    const r = await pool.query('SELECT id, name, email, created_at FROM music_users WHERE id=$1', [req.user.id]);
+    if (!dbReady(res)) return;
+    const r = await pool.query('SELECT id, name, email, role, created_at FROM music_users WHERE id=$1', [req.user.id]);
     if (!r.rows.length) return res.status(404).json({ message: 'Пользователь не найден.' });
     res.json({ user: r.rows[0] });
   } catch (e) {
@@ -156,6 +184,63 @@ app.get('/api/auth/me', auth, async (req, res) => {
 });
 
 // --- Catalog (proxy to bridge, approved only) ---
+
+function adminOnly(req,res,next){
+  const role = (req.user && req.user.role) || 'USER';
+  if (role !== 'OWNER' && role !== 'ADMIN') return res.status(403).json({ message: 'Доступ запрещён.' });
+  next();
+}
+
+app.get('/api/admin/users', auth, adminOnly, async (req,res)=>{
+  try{
+    if(!dbReady(res)) return;
+    const r = await pool.query('SELECT id,name,email,role,created_at FROM music_users ORDER BY created_at DESC LIMIT 200');
+    res.json(r.rows);
+  }catch(e){ console.error('Admin users error:',e); res.status(500).json({message:'Ошибка сервера.'}); }
+});
+
+app.patch('/api/admin/users/:id/role', auth, adminOnly, async (req,res)=>{
+  try{
+    if(!dbReady(res)) return;
+    const { role } = req.body || {};
+    const allowed = ['USER','ADMIN','OWNER'];
+    if(!allowed.includes(role)) return res.status(400).json({message:'Недопустимая роль.'});
+    await pool.query('UPDATE music_users SET role=$1 WHERE id=$2',[role, req.params.id]);
+    res.json({ok:true});
+  }catch(e){ console.error('Admin role error:',e); res.status(500).json({message:'Ошибка сервера.'}); }
+});
+
+app.get('/api/admin/releases', auth, adminOnly, async (req,res)=>{
+  try{
+    if(!dbReady(res)) return;
+    const r = await pool.query('SELECT * FROM music_releases ORDER BY created_at DESC LIMIT 200');
+    res.json(r.rows);
+  }catch(e){ console.error('Admin releases error:',e); res.status(500).json({message:'Ошибка сервера.'}); }
+});
+
+app.post('/api/admin/releases', auth, adminOnly, async (req,res)=>{
+  try{
+    if(!dbReady(res)) return;
+    const { title, artist_name, genre, cover, audio, duration } = req.body || {};
+    if(!title || !artist_name) return res.status(400).json({message:'Название и артист обязательны.'});
+    const id = crypto.randomUUID();
+    await pool.query(
+      'INSERT INTO music_releases (id,title,artist_name,genre,cover,audio,duration,status,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+      [id, String(title).trim(), String(artist_name).trim(), genre||null, cover||null, audio||null, duration||null, 'published', req.user.id]
+    );
+    const r = await pool.query('SELECT * FROM music_releases WHERE id=$1',[id]);
+    res.json(r.rows[0]);
+  }catch(e){ console.error('Admin create release error:',e); res.status(500).json({message:'Ошибка сервера.'}); }
+});
+
+app.delete('/api/admin/releases/:id', auth, adminOnly, async (req,res)=>{
+  try{
+    if(!dbReady(res)) return;
+    await pool.query('DELETE FROM music_releases WHERE id=$1',[req.params.id]);
+    res.json({ok:true});
+  }catch(e){ console.error('Admin delete release error:',e); res.status(500).json({message:'Ошибка сервера.'}); }
+});
+
 app.get('/api/catalog/releases', async (req, res) => {
   try {
     const releases = (await getCatalog()).map(shapeRelease);

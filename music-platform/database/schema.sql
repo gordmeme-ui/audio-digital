@@ -5,6 +5,22 @@ CREATE TABLE IF NOT EXISTS music_users (
   name VARCHAR(255) NOT NULL,
   email VARCHAR(255) UNIQUE NOT NULL,
   password VARCHAR(255) NOT NULL,
+  role VARCHAR(32) NOT NULL DEFAULT 'USER',
+  created_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE music_users ADD COLUMN IF NOT EXISTS role VARCHAR(32) NOT NULL DEFAULT 'USER';
+
+CREATE TABLE IF NOT EXISTS music_releases (
+  id TEXT PRIMARY KEY,
+  title VARCHAR(255) NOT NULL,
+  artist_name VARCHAR(255) NOT NULL,
+  genre VARCHAR(100),
+  cover TEXT,
+  audio TEXT,
+  duration INTEGER,
+  status VARCHAR(32) NOT NULL DEFAULT 'published',
+  created_by TEXT REFERENCES music_users(id) ON DELETE SET NULL,
   created_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 

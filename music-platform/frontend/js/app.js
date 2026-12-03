@@ -82,6 +82,8 @@
   async function loadUserData() {
     if (!state.token) { state.favorites = new Set(); state.follows = new Set(); state.playlists = []; state.history = []; return; }
     try {
+      const me = await api('/api/auth/me').catch(() => null);
+      if (me && me.id) { state.user = { ...state.user, ...me }; localStorage.setItem('adm_user', JSON.stringify(state.user)); renderAuth(); }
       const [fav, fol, pls, hist] = await Promise.all([
         api('/api/me/favorites'),
         api('/api/me/follows'),
@@ -156,6 +158,9 @@
 
   function renderAuth() {
     const el = $('#topbar-auth');
+    const isAdmin = state.user && (state.user.role === 'ADMIN' || state.user.role === 'OWNER');
+    const na = document.getElementById('nav-admin'); if (na) na.style.display = isAdmin ? '' : 'none';
+    const mna = document.getElementById('mobile-nav-admin'); if (mna) mna.style.display = isAdmin ? '' : 'none';
     if (state.user) {
       el.innerHTML = `<button class="user-pill" id="user-pill"><span class="user-avatar">${esc((state.user.name||'U')[0].toUpperCase())}</span><span>${esc(state.user.name)}</span></button>`;
       $('#user-pill').onclick = () => { location.hash = '#/library'; };
@@ -695,6 +700,74 @@
     $('#pl-new-inline').onclick = () => { closeModal(); createPlaylistDialog(); };
   }
 
+﻿  async function viewAdmin() {
+    if (!state.user || (state.user.role !== 'ADMIN' && state.user.role !== 'OWNER')) {
+      content.innerHTML = `<div class="empty"><h3>Доступ запрещён</h3><p>Нужна роль администратора.</p></div>`;
+      return;
+    }
+    content.innerHTML = `<div class="page-head"><h1>Админ-панель</h1><p>Управление пользователями и релизами AUDIO DIGITAL MUSIC</p></div>
+      <div class="admin-tabs">
+        <button class="btn btn-primary btn-sm" id="adm-tab-users">Пользователи</button>
+        <button class="btn btn-ghost btn-sm" id="adm-tab-releases">Релизы</button>
+      </div>
+      <div id="admin-body" style="margin-top:16px"></div>`;
+    const body = $('#admin-body');
+    async function loadUsers(){
+      body.innerHTML = '<p style="color:var(--text-dim)">Загрузка...</p>';
+      try{
+        const users = await api('/api/admin/users');
+        body.innerHTML = `<div class="admin-card"><h3>Пользователи</h3><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Имя</th><th>Email</th><th>Роль</th><th>Действие</th></tr></thead><tbody>
+          ${users.map(u=>`<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td><span class="badge">${esc(u.role||'USER')}</span></td><td>
+            <select data-uid="${esc(u.id)}" class="adm-role">
+              ${['USER','ADMIN','OWNER'].map(r=>`<option value="${r}" ${u.role===r?'selected':''}>${r}</option>`).join('')}
+            </select>
+            <button class="btn btn-ghost btn-sm adm-save-role" data-uid="${esc(u.id)}">Сохранить</button>
+          </td></tr>`).join('')}
+        </tbody></table></div></div>`;
+        $$('.adm-save-role', body).forEach(btn=>btn.onclick=async()=>{
+          const uid=btn.dataset.uid; const sel=body.querySelector(`select[data-uid="${uid}"]`);
+          try{ await api(`/api/admin/users/${uid}/role`,{method:'PATCH',body:{role:sel.value}}); toast('Роль обновлена'); loadUsers(); }
+          catch(e){ toast(e.message); }
+        });
+      }catch(e){ body.innerHTML=`<div class="empty"><h3>Ошибка</h3><p>${esc(e.message)}</p></div>`; }
+    }
+    async function loadReleases(){
+      body.innerHTML = '<p style="color:var(--text-dim)">Загрузка...</p>';
+      try{
+        const releases = await api('/api/admin/releases');
+        body.innerHTML = `<div class="admin-card"><h3>Добавить релиз</h3>
+          <form id="adm-release-form" class="admin-form">
+            <input name="title" placeholder="Название *" required>
+            <input name="artist_name" placeholder="Артист *" required>
+            <input name="genre" placeholder="Жанр">
+            <input name="cover" placeholder="URL обложки">
+            <input name="audio" placeholder="URL аудио (mp3)">
+            <input name="duration" placeholder="Длительность (сек)" type="number" min="0">
+            <button class="btn btn-primary" type="submit">Опубликовать</button>
+          </form></div>
+          <div class="admin-card" style="margin-top:16px"><h3>Релизы MUSIC</h3><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Название</th><th>Артист</th><th>Статус</th><th></th></tr></thead><tbody>
+          ${releases.map(r=>`<tr><td>${esc(r.title)}</td><td>${esc(r.artist_name)}</td><td>${esc(r.status)}</td><td><button class="btn btn-ghost btn-sm adm-del-rel" data-id="${esc(r.id)}">Удалить</button></td></tr>`).join('') || '<tr><td colspan="4" style="color:var(--text-dim)">Нет релизов</td></tr>'}
+          </tbody></table></div></div>`;
+        $('#adm-release-form').onsubmit = async (e)=>{
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const bodyData = Object.fromEntries(fd.entries());
+          if (bodyData.duration) bodyData.duration = Number(bodyData.duration);
+          try{ await api('/api/admin/releases',{method:'POST',body:bodyData}); toast('Релиз опубликован'); await loadCatalog(); loadReleases(); }
+          catch(err){ toast(err.message); }
+        };
+        $$('.adm-del-rel', body).forEach(btn=>btn.onclick=async()=>{
+          if(!confirm('Удалить релиз?')) return;
+          try{ await api(`/api/admin/releases/${btn.dataset.id}`,{method:'DELETE'}); toast('Удалено'); await loadCatalog(); loadReleases(); }
+          catch(e){ toast(e.message); }
+        });
+      }catch(e){ body.innerHTML=`<div class="empty"><h3>Ошибка</h3><p>${esc(e.message)}</p></div>`; }
+    }
+    $('#adm-tab-users').onclick = ()=>{ $('#adm-tab-users').className='btn btn-primary btn-sm'; $('#adm-tab-releases').className='btn btn-ghost btn-sm'; loadUsers(); };
+    $('#adm-tab-releases').onclick = ()=>{ $('#adm-tab-releases').className='btn btn-primary btn-sm'; $('#adm-tab-users').className='btn btn-ghost btn-sm'; loadReleases(); };
+    loadUsers();
+  }
+
   // --- Router ---
   function parseHash() {
     const h = location.hash.replace(/^#/, '') || '/';
@@ -708,6 +781,7 @@
     if (parts[0] === 'album' && parts[1]) return { name: 'album', id: parts[1], params };
     if (parts[0] === 'genre' && parts[1]) return { name: 'genre', id: parts[1], params };
     if (parts[0] === 'playlist' && parts[1]) return { name: 'playlist', id: parts[1], params };
+    if (parts[0] === 'admin') return { name: 'admin', params };
     return { name: 'home', params };
   }
 
@@ -726,6 +800,7 @@
       else if (r.name === 'genre') viewGenre(r.id);
       else if (r.name === 'library') await viewLibrary();
       else if (r.name === 'playlist') await viewPlaylist(r.id);
+      else if (r.name === 'admin') await viewAdmin();
       else viewHome();
     } catch (e) {
       console.error(e);

@@ -291,3 +291,16 @@ input[type=range]:hover::-webkit-slider-thumb, input[type=range]:focus::-webkit-
 
 .sidebar-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 70; }
 .sidebar-backdrop.open { display: block; }
+
+/* Admin */
+.admin-tabs{display:flex;gap:8px;margin-top:12px}
+.admin-card{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:16px}
+.admin-card h3{margin:0 0 12px;font-size:18px}
+.admin-table-wrap{overflow:auto}
+.admin-table{width:100%;border-collapse:collapse;font-size:14px}
+.admin-table th,.admin-table td{padding:10px 8px;border-bottom:1px solid rgba(255,255,255,.08);text-align:left;vertical-align:middle}
+.admin-table select{background:#15151b;color:#fff;border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:6px 8px}
+.admin-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.admin-form input{background:#15151b;color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:10px 12px}
+.admin-form button{justify-self:start}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;background:rgba(168,85,247,.18);color:#d8b4fe;font-size:12px}
