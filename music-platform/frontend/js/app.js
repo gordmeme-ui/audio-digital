@@ -499,6 +499,7 @@
       const releases = (data.releases || []).map(normalizeRelease);
       const popular = (data.popular || releases.slice(0,10)).map(normalizeRelease);
       const followed = state.follows.has(a.id);
+      const description = a.description || a.bio || 'Артист на платформе AUDIO DIGITAL MUSIC. Здесь собраны все одобренные релизы.';
       content.innerHTML = `
         <div class="detail-hero">
           <img class="detail-cover round" src="${esc(a.avatar || placeholderCover(a.name))}" alt="${esc(a.name)}" onerror="this.src='${placeholderCover(a.name)}'">
@@ -506,6 +507,7 @@
             <div class="detail-type">Артист</div>
             <h1>${esc(a.name)}</h1>
             <div class="detail-meta"><span>${releases.length} одобренных релизов</span></div>
+            <p style="color:var(--text-muted);margin-top:12px;max-width:720px;line-height:1.7">${esc(description)}</p>
           </div>
         </div>
         <div class="detail-actions">
@@ -582,6 +584,16 @@
 
     content.innerHTML = `
       <section class="hero"><h1>Медиатека</h1><p>${esc(state.user.name)} · ваша музыка, плейлисты и подписки</p></section>
+      <section class="section">
+        <div class="card" style="cursor:default;display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;max-width:720px">
+          <div class="user-avatar" style="width:64px;height:64px;font-size:24px">${esc((state.user.name||'U')[0].toUpperCase())}</div>
+          <div>
+            <div style="font-size:20px;font-weight:700">${esc(state.user.name)}</div>
+            <div style="color:var(--text-muted);font-size:14px">${esc(state.user.email || '')}</div>
+            <div style="color:var(--text-dim);font-size:13px;margin-top:6px">Избранное: ${favReleases.length} · Плейлисты: ${state.playlists.length} · Подписки: ${state.follows.size}</div>
+          </div>
+        </div>
+      </section>
       ${section('Любимые треки', `${favReleases.length} треков`, favReleases.length ? trackRows(favReleases) : `<div class="empty"><p>Добавляйте треки сердечком.</p></div>`)}
       ${section('Плейлисты', '', `
         <div style="margin-bottom:16px"><button class="btn btn-accent btn-sm" id="new-pl">+ Новый плейлист</button></div>
