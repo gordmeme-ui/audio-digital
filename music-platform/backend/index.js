@@ -460,9 +460,9 @@ app.get('/{*splat}', (req, res, next) => {
   res.sendFile(path.join(__dirname, '../frontend/index.html'));
 });
 
-initDb().then(() => {
-  app.listen(PORT, () => console.log(`AUDIO DIGITAL MUSIC running on port ${PORT}`));
-}).catch((e) => {
+initDb().catch((e) => {
   console.error('Failed to init music-platform:', e);
-  process.exit(1);
+  console.error('Server will start anyway; DB-dependent routes will return 503.');
+}).finally(() => {
+  app.listen(PORT, () => console.log(`AUDIO DIGITAL MUSIC running on port ${PORT}`));
 });
