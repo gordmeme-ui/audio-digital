@@ -58,6 +58,15 @@ CREATE TABLE IF NOT EXISTS releases (
   reviewed_at TIMESTAMP
 );
 
+-- Поля для AUDIO DIGITAL MUSIC / FreshTunes
+ALTER TABLE releases ADD COLUMN IF NOT EXISTS publish_to_music BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE releases ADD COLUMN IF NOT EXISTS music_accelerated BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE releases ADD COLUMN IF NOT EXISTS freshtunes_status VARCHAR(50) NOT NULL DEFAULT 'none';
+ALTER TABLE releases ADD COLUMN IF NOT EXISTS freshtunes_sent_at TIMESTAMP;
+ALTER TABLE releases ADD COLUMN IF NOT EXISTS freshtunes_note TEXT;
+-- Существующие одобренные релизы публикуем в MUSIC по умолчанию (однократно логически, безопасно при повторном запуске)
+UPDATE releases SET publish_to_music = TRUE WHERE status IN ('Approved','Delivered') AND publish_to_music = FALSE;
+
 -- Одобрение пользователей добавляется и на существующей базе
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_approved BOOLEAN NOT NULL DEFAULT FALSE;
 

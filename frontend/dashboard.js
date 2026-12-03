@@ -149,6 +149,8 @@ async function loadReleases() {
             <span class="status-badge">${r.type}</span>
             <span class="status-badge">${r.genre || 'Жанр не указан'}</span>
             ${r.is_fast_track ? '<span class="status-badge badge-fasttrack">⚡ FAST TRACK</span>' : ''}
+            ${r.publish_to_music ? '<span class="status-badge status-Approved">🎵 AUDIO DIGITAL MUSIC</span>' : ''}
+            ${r.freshtunes_status && r.freshtunes_status !== 'none' ? `<span class="status-badge">${r.freshtunes_status === 'sent' ? '✅ FreshTunes' : '📤 FreshTunes: готово'}</span>` : ''}
             ${order && order.status === 'awaiting_payment' ? '<span class="status-badge status-Pending">⏳ Ожидает оплаты</span>' : ''}
             ${r.moderator_comment ? `<span style="color:#ff4757;font-size:12px;">💬 ${escapeHtml(r.moderator_comment)}</span>` : ''}
           </div>
@@ -170,7 +172,7 @@ window.viewRelease = async function(id) {
   try {
     const data = await api(`/artists/releases/${id}`);
     const r = data.release;
-    alert(`Название: ${r.title}\nТип: ${r.type}\nЖанр: ${r.genre || '-'}\nСтатус: ${statusLabel(r.status)}\nДата выхода: ${r.release_date || '-'}\n${r.moderator_comment ? 'Комментарий модератора: ' + r.moderator_comment : ''}`);
+    alert(`Название: ${r.title}\nТип: ${r.type}\nЖанр: ${r.genre || '-'}\nСтатус: ${statusLabel(r.status)}\nДата выхода: ${r.release_date || '-'}\nAUDIO DIGITAL MUSIC: ${r.publish_to_music ? 'да' : 'нет'}${r.music_accelerated ? ' (ускорено)' : ''}\nFreshTunes: ${r.freshtunes_status || 'none'}${r.freshtunes_sent_at ? ' (' + new Date(r.freshtunes_sent_at).toLocaleString('ru-RU') + ')' : ''}\n${r.moderator_comment ? 'Комментарий модератора: ' + r.moderator_comment : ''}`);
   } catch (error) {
     alert(error.message);
   }
@@ -214,6 +216,7 @@ document.getElementById('release-form').addEventListener('submit', async (e) => 
   formData.append('releaseDate', document.getElementById('release-date').value);
   formData.append('catalogNumber', document.getElementById('release-catalog').value);
   formData.append('description', document.getElementById('release-description').value);
+  formData.append('publishToMusic', document.getElementById('release-publish-music')?.checked ? 'true' : 'false');
 
   const cover = document.getElementById('release-cover').files[0];
   const audio = document.getElementById('release-audio').files[0];
@@ -256,6 +259,7 @@ document.getElementById('btn-save-draft').addEventListener('click', async () => 
   formData.append('releaseDate', document.getElementById('release-date').value);
   formData.append('catalogNumber', document.getElementById('release-catalog').value);
   formData.append('description', document.getElementById('release-description').value);
+  formData.append('publishToMusic', document.getElementById('release-publish-music')?.checked ? 'true' : 'false');
   formData.append('status', 'Draft');
 
   const cover = document.getElementById('release-cover').files[0];

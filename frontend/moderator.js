@@ -114,6 +114,18 @@ window.reviewRelease = async function(id) {
 
         ${r.file_url ? `<div style="margin-top:20px;"><strong>Аудиофайл:</strong><br><audio controls src="${escapeHtml(r.file_url)}" style="width:100%;margin-top:10px;"></audio></div>` : `<p style="color:var(--text-muted);margin-top:20px;">Аудиофайл не загружен</p>`}
 
+        <div style="margin-top:20px;padding:16px;border:1px solid var(--border,#333);border-radius:10px;">
+          <strong>AUDIO DIGITAL MUSIC / FreshTunes</strong>
+          <p style="color:var(--text-muted);margin:8px 0;">Публикация в MUSIC: ${r.publish_to_music ? '✅ включена' : '❌ выключена'}${r.music_accelerated ? ' (ускорено)' : ''}</p>
+          <p style="color:var(--text-muted);margin:8px 0;">FreshTunes: <b>${escapeHtml(r.freshtunes_status || 'none')}</b>${r.freshtunes_sent_at ? ` · отправлено ${new Date(r.freshtunes_sent_at).toLocaleString('ru-RU')}` : ''}</p>
+          ${r.freshtunes_note ? `<p style="color:var(--text-muted);margin:8px 0;">Заметка: ${escapeHtml(r.freshtunes_note)}</p>` : ''}
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+            <button class="btn-secondary" onclick="markFreshTunes('${r.id}','ready')">Готово к FreshTunes</button>
+            <button class="btn-secondary" onclick="markFreshTunes('${r.id}','sent')">Отмечено как отправлено</button>
+            <button class="btn-secondary" onclick="accelerateMusic('${r.id}')">⚡ Ускорить в AUDIO DIGITAL MUSIC</button>
+          </div>
+        </div>
+
         <div class="form-group" style="margin-top:24px;">
           <label for="mod-comment">${isAR ? 'Комментарий A&R для артиста' : 'Комментарий модератора'}</label>
           <textarea id="mod-comment" rows="4" placeholder="${isAR ? 'Ваш комментарий увидит артист' : 'Комментарий обязателен при отклонении'}"></textarea>
@@ -190,6 +202,32 @@ window.deliver = async function(id) {
     await api(`/moderation/deliver/${id}`, { method: 'POST' });
     alert('Релиз доставлен');
     document.querySelector('[data-section="queue"]').click();
+  } catch (error) {
+    alert(error.message);
+  }
+};
+
+window.markFreshTunes = async function(id, status) {
+  const note = document.getElementById('mod-comment')?.value?.trim() || '';
+  try {
+    await api(`/moderation/freshtunes/${id}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status, note })
+    });
+    alert('Статус FreshTunes обновлён');
+    window.openReview(id);
+  } catch (error) {
+    alert(error.message);
+  }
+};
+
+window.accelerateMusic = async function(id) {
+  if (!await adConfirm('Опубликовать релиз в AUDIO DIGITAL MUSIC сейчас (обойти дату релиза)?')) return;
+  try {
+    await api(`/moderation/music-accelerate/${id}`, { method: 'POST' });
+    alert('Релиз ускорен для AUDIO DIGITAL MUSIC');
+    window.openReview(id);
   } catch (error) {
     alert(error.message);
   }

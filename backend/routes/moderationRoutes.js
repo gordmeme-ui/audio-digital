@@ -82,7 +82,8 @@ router.post('/review/:id', auth, authorize('OWNER', 'ADMINISTRATOR', 'MODERATOR'
     const fromStatus = previous.rows[0]?.status || null;
 
     const result = await global.pool.query(
-      `UPDATE releases SET status = $1, moderator_comment = $2, moderator_id = $3, reviewed_at = NOW(), updated_at = NOW()
+      `UPDATE releases SET status = $1, moderator_comment = $2, moderator_id = $3, reviewed_at = NOW(), updated_at = NOW(),
+       freshtunes_status = CASE WHEN $1 = 'Approved' AND freshtunes_status <> 'sent' THEN 'ready' WHEN $1 = 'Approved' THEN freshtunes_status ELSE freshtunes_status END
        WHERE id = $4 RETURNING *`,
       [status, comment || '', req.user.id, req.params.id]
     );
@@ -224,6 +225,58 @@ router.get('/history/:id', auth, authorize('OWNER', 'ADMINISTRATOR', 'MODERATOR'
     res.json({ history: result.rows });
   } catch (error) {
     console.error('Ошибка:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
+// FreshTunes: статус отправки (нет API — ручная отметка)
+router.post('/freshtunes/:id', auth, authorize('OWNER', 'ADMINISTRATOR', 'MODERATOR'), async (req, res) => {
+  try {
+    const { status, note } = req.body || {};
+    const allowed = ['none', 'ready', 'sent'];
+    if (!allowed.includes(status)) return res.status(400).json({ message: 'Недопустимый статус FreshTunes.' });
+
+    const result = await global.pool.query(
+      `UPDATE releases SET
+         freshtunes_status = $1,
+         freshtunes_note = $2,
+         freshtunes_sent_at = CASE WHEN $1 = 'sent' THEN NOW() ELSE freshtunes_sent_at END,
+         updated_at = NOW()
+       WHERE id = $3 RETURNING *`,
+      [status, note || null, req.params.id]
+    );
+    if (result.rows.length === 0) return res.status(404).json({ message: 'Релиз не найден.' });
+
+    await global.pool.query(
+      `INSERT INTO logs (id, admin_id, action, target_id, target_type, details) VALUES ($1,$2,$3,$4,$5,$6)`,
+      [global.uuidv4(), req.user.id, `FreshTunes: ${status}`, req.params.id, 'release', JSON.stringify({ status, note })]
+    );
+
+    res.json({ message: 'Статус FreshTunes обновлён', release: result.rows[0] });
+  } catch (error) {
+    console.error('FreshTunes status error:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
+// Ускорить публикацию в AUDIO DIGITAL MUSIC (обойти дату релиза)
+router.post('/music-accelerate/:id', auth, authorize('OWNER', 'ADMINISTRATOR', 'MODERATOR'), async (req, res) => {
+  try {
+    const result = await global.pool.query(
+      `UPDATE releases SET music_accelerated = TRUE, publish_to_music = TRUE, updated_at = NOW()
+       WHERE id = $1 AND status IN ('Approved','Delivered') RETURNING *`,
+      [req.params.id]
+    );
+    if (result.rows.length === 0) return res.status(404).json({ message: 'Релиз не найден или не одобрен.' });
+
+    await global.pool.query(
+      `INSERT INTO logs (id, admin_id, action, target_id, target_type, details) VALUES ($1,$2,$3,$4,$5,$6)`,
+      [global.uuidv4(), req.user.id, 'Ускорена публикация в AUDIO DIGITAL MUSIC', req.params.id, 'release', JSON.stringify({ music_accelerated: true })]
+    );
+
+    res.json({ message: 'Релиз будет опубликован в AUDIO DIGITAL MUSIC', release: result.rows[0] });
+  } catch (error) {
+    console.error('Music accelerate error:', error);
     res.status(500).json({ message: 'Ошибка сервера.' });
   }
 });

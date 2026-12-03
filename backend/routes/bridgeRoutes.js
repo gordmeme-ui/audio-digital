@@ -7,9 +7,10 @@ const BRIDGE_KEY = process.env.MUSIC_BRIDGE_KEY || 'ad-music-bridge-2026-9f4c2a'
 const PUBLIC_AD_URL = (process.env.PUBLIC_AD_URL || 'https://audio-digital.onrender.com').replace(/\/$/, '');
 
 const APPROVED = "'Approved', 'Delivered'";
+const MUSIC_VISIBLE = `r.status IN (${APPROVED}) AND r.publish_to_music = TRUE AND (r.music_accelerated = TRUE OR r.release_date <= CURRENT_DATE)`;
 const FIELDS = `r.id, r.title, r.artist_id, r.artist_name, r.genre, r.type,
                 r.release_date, r.description, r.label, r.cover_url, r.file_url,
-                r.views, r.likes, r.status, r.created_at,
+                r.views, r.likes, r.status, r.created_at, r.publish_to_music, r.music_accelerated,
                 u.name AS artist, u.email AS artist_email`;
 
 function requireKey(req, res, next) {
@@ -57,7 +58,7 @@ router.get('/releases', async (req, res) => {
   try {
     const result = await global.pool.query(
       `SELECT ${FIELDS} FROM releases r JOIN users u ON r.artist_id = u.id
-       WHERE r.status IN (${APPROVED}) ORDER BY r.created_at DESC`
+       WHERE ${MUSIC_VISIBLE} ORDER BY r.created_at DESC`
     );
     res.json({ releases: result.rows.map(shape) });
   } catch (error) {
@@ -70,7 +71,7 @@ router.get('/release/:id', async (req, res) => {
   try {
     const result = await global.pool.query(
       `SELECT ${FIELDS} FROM releases r JOIN users u ON r.artist_id = u.id
-       WHERE r.id = $1 AND r.status IN (${APPROVED})`,
+       WHERE r.id = $1 AND ${MUSIC_VISIBLE}`,
       [req.params.id]
     );
     if (result.rows.length === 0) return res.status(404).json({ message: 'Release not found or not approved.' });
@@ -87,7 +88,7 @@ router.get('/artists', async (req, res) => {
     const result = await global.pool.query(
       `SELECT u.id, u.name, u.email, COUNT(r.id)::int AS releases
        FROM users u JOIN releases r ON r.artist_id = u.id
-       WHERE r.status IN (${APPROVED})
+       WHERE ${MUSIC_VISIBLE}
        GROUP BY u.id, u.name, u.email ORDER BY releases DESC`
     );
     res.json({ artists: result.rows });
@@ -104,7 +105,7 @@ router.get('/artist/:id', async (req, res) => {
 
     const releases = await global.pool.query(
       `SELECT ${FIELDS} FROM releases r JOIN users u ON r.artist_id = u.id
-       WHERE r.artist_id = $1 AND r.status IN (${APPROVED}) ORDER BY r.views DESC, r.created_at DESC`,
+       WHERE r.artist_id = $1 AND ${MUSIC_VISIBLE} ORDER BY r.views DESC, r.created_at DESC`,
       [req.params.id]
     );
     res.json({ artist: artist.rows[0], releases: releases.rows.map(shape) });
@@ -117,8 +118,8 @@ router.get('/artist/:id', async (req, res) => {
 router.get('/genres', async (req, res) => {
   try {
     const result = await global.pool.query(
-      `SELECT COALESCE(genre, 'Без жанра') AS genre, COUNT(*)::int AS count
-       FROM releases WHERE status IN (${APPROVED}) GROUP BY genre ORDER BY count DESC`
+      `SELECT COALESCE(r.genre, 'Без жанра') AS genre, COUNT(*)::int AS count
+       FROM releases r WHERE ${MUSIC_VISIBLE} GROUP BY r.genre ORDER BY count DESC`
     );
     res.json({ genres: result.rows });
   } catch (error) {

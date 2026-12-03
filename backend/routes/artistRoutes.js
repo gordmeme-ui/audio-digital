@@ -74,7 +74,7 @@ router.put('/profile', auth, upload.uploadAvatar, handleUploadError, validateMag
 router.get('/releases', auth, async (req, res) => {
   try {
     const result = await global.pool.query(
-      'SELECT id, title, artist_name, type, genre, status, release_date, description, label, catalog_number, file_url, cover_url, moderator_comment, is_fast_track, fast_track_paid_at, views, likes, created_at FROM releases WHERE artist_id = $1 ORDER BY created_at DESC',
+      'SELECT id, title, artist_name, type, genre, status, release_date, description, label, catalog_number, file_url, cover_url, moderator_comment, is_fast_track, fast_track_paid_at, views, likes, created_at, publish_to_music, music_accelerated, freshtunes_status, freshtunes_sent_at, freshtunes_note FROM releases WHERE artist_id = $1 ORDER BY created_at DESC',
       [req.user.id]
     );
 
@@ -88,7 +88,7 @@ router.get('/releases', auth, async (req, res) => {
 // Создать релиз
 router.post('/releases', auth, upload.uploadReleaseFiles, handleUploadError, validateMagic, async (req, res) => {
   try {
-    const { title, artistName, type, genre, releaseDate, description, label, catalogNumber, status } = req.body;
+    const { title, artistName, type, genre, releaseDate, description, label, catalogNumber, status, publishToMusic } = req.body;
 
     if (!title) {
       return res.status(400).json({ message: 'Название релиза обязательно.' });
@@ -99,12 +99,13 @@ router.post('/releases', auth, upload.uploadReleaseFiles, handleUploadError, val
     const coverName = req.files?.cover?.[0]?.originalname || null;
     const audioName = req.files?.audio?.[0]?.originalname || null;
     const releaseStatus = status === 'Draft' ? 'Draft' : 'Pending';
+    const publishToMusicFlag = publishToMusic === true || publishToMusic === 'true' || publishToMusic === 'on' || publishToMusic === '1';
 
     const result = await global.pool.query(
-      `INSERT INTO releases (id, title, artist_id, artist_name, genre, type, release_date, description, label, catalog_number, status, file_url, cover_url, file_name, cover_name) 
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING *`,
+      `INSERT INTO releases (id, title, artist_id, artist_name, genre, type, release_date, description, label, catalog_number, status, file_url, cover_url, file_name, cover_name, publish_to_music)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING *`,
       [global.uuidv4(), title, req.user.id, artistName || req.user.name, genre, type || 'Single',
-       releaseDate || new Date(), description, label || 'AUDIO DIGITAL', catalogNumber, releaseStatus, audioUrl, coverUrl, audioName, coverName]
+       releaseDate || new Date(), description, label || 'AUDIO DIGITAL', catalogNumber, releaseStatus, audioUrl, coverUrl, audioName, coverName, publishToMusicFlag]
     );
 
     // Уведомление
