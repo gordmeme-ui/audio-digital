@@ -531,6 +531,206 @@ router.post('/fast-track/:id/cancel', auth, authorize('OWNER', 'ADMINISTRATOR'),
   }
 });
 
+function getMediaId(url) {
+  if (!url) return null;
+  const m = String(url).match(/\/api\/media\/([a-f0-9-]+)/i);
+  return m ? m[1] : null;
+}
+
+function safeName(s) {
+  return String(s || 'release').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').trim().slice(0, 80) || 'release';
+}
+
+function makeZip(files) {
+  // files: [{name, data(Buffer)}]
+  const localParts = [];
+  const centralParts = [];
+  let offset = 0;
+  const now = new Date();
+  const dosTime = ((now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2)) & 0xffff;
+  const dosDate = (((Math.max(1980, now.getFullYear()) - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xffff;
+
+  for (const file of files) {
+    const nameBuf = Buffer.from(file.name, 'utf8');
+    const data = Buffer.isBuffer(file.data) ? file.data : Buffer.from(file.data);
+    const crcTable = makeZip.crcTable || (makeZip.crcTable = (() => {
+      const table = new Uint32Array(256);
+      for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+        table[n] = c >>> 0;
+      }
+      return table;
+    })());
+    let crc = 0xffffffff;
+    for (let i = 0; i < data.length; i++) crc = (crcTable[(crc ^ data[i]) & 0xff] ^ (crc >>> 8)) >>> 0;
+    crc = (crc ^ 0xffffffff) >>> 0;
+
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0, 6);
+    local.writeUInt16LE(0, 8);
+    local.writeUInt16LE(dosTime, 10);
+    local.writeUInt16LE(dosDate, 12);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    local.writeUInt16LE(0, 28);
+    localParts.push(local, nameBuf, data);
+
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(0, 8);
+    central.writeUInt16LE(0, 10);
+    central.writeUInt16LE(dosTime, 12);
+    central.writeUInt16LE(dosDate, 14);
+    central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(data.length, 20);
+    central.writeUInt32LE(data.length, 24);
+    central.writeUInt16LE(nameBuf.length, 28);
+    central.writeUInt16LE(0, 30);
+    central.writeUInt16LE(0, 32);
+    central.writeUInt16LE(0, 34);
+    central.writeUInt16LE(0, 36);
+    central.writeUInt32LE(0, 38);
+    central.writeUInt32LE(offset, 42);
+    centralParts.push(central, nameBuf);
+
+    offset += local.length + nameBuf.length + data.length;
+  }
+
+  const centralSize = centralParts.reduce((s,b)=>s+b.length,0);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(0, 4);
+  end.writeUInt16LE(0, 6);
+  end.writeUInt16LE(files.length, 8);
+  end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(centralSize, 12);
+  end.writeUInt32LE(offset, 16);
+  end.writeUInt16LE(0, 20);
+  return Buffer.concat([...localParts, ...centralParts, end]);
+}
+
+// ========== FRESHTUNES ADMIN BRIDGE ==========
+router.get('/freshtunes/config', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, res) => {
+  try {
+    const cabinetUrl = process.env.FRESHTUNES_CABINET_URL || 'https://freshtunes.com/';
+    res.json({ cabinetUrl });
+  } catch (error) {
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
+router.get('/freshtunes/releases', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, res) => {
+  try {
+    const result = await global.pool.query(
+      `SELECT r.id, r.title, r.artist_name, r.genre, r.type, r.release_date, r.status, r.cover_url, r.file_url,
+              r.upc, r.isrc, r.explicit_content, r.version, r.language, r.copyright_holder, r.label, r.freshtunes_status, r.freshtunes_sent_at, r.freshtunes_note,
+              u.email as artist_email
+       FROM releases r JOIN users u ON r.artist_id = u.id
+       WHERE r.status IN ('Approved', 'Delivered')
+       ORDER BY r.updated_at DESC`
+    );
+    res.json({ releases: result.rows });
+  } catch (error) {
+    console.error('FreshTunes releases error:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
+router.get('/freshtunes/package/:id', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, res) => {
+  try {
+    const r = await global.pool.query('SELECT * FROM releases WHERE id = $1', [req.params.id]);
+    if (r.rows.length === 0) return res.status(404).json({ message: 'Релиз не найден.' });
+    const release = r.rows[0];
+
+    const files = [];
+    const audioId = getMediaId(release.file_url);
+    const coverId = getMediaId(release.cover_url);
+
+    if (audioId) {
+      const a = await global.pool.query('SELECT data, filename, mime FROM media_files WHERE id = $1', [audioId]);
+      if (a.rows[0]) {
+        const ext = (a.rows[0].filename || 'audio.wav').includes('.') ? (a.rows[0].filename.match(/\.[^.]+$/)[0]) : '.wav';
+        files.push({ name: `${safeName(release.artist_name)} - ${safeName(release.title)}${ext}`, data: a.rows[0].data });
+      }
+    }
+    if (coverId) {
+      const c = await global.pool.query('SELECT data, filename, mime FROM media_files WHERE id = $1', [coverId]);
+      if (c.rows[0]) {
+        const ext = (c.rows[0].filename || 'cover.jpg').includes('.') ? (c.rows[0].filename.match(/\.[^.]+$/)[0]) : '.jpg';
+        files.push({ name: `cover${ext}`, data: c.rows[0].data });
+      }
+    }
+
+    const meta = [
+      `Title: ${release.title || ''}`,
+      `Artist: ${release.artist_name || ''}`,
+      `Version: ${release.version || 'Original'}`,
+      `Genre: ${release.genre || ''}`,
+      `Language: ${release.language || 'ru'}`,
+      `Release Date: ${release.release_date ? new Date(release.release_date).toISOString().slice(0,10) : ''}`,
+      `Explicit: ${release.explicit_content ? 'Yes' : 'No'}`,
+      `Label/Copyright: ${release.copyright_holder || release.label || 'AUDIO DIGITAL'}`,
+      `UPC: ${release.upc || ''}`,
+      `ISRC: ${release.isrc || ''}`,
+      `Type: ${release.type || 'Single'}`,
+      `Status: ${release.status || ''}`,
+    ].join('\n');
+    files.push({ name: 'release_info.txt', data: Buffer.from(meta, 'utf8') });
+
+    const zip = makeZip(files);
+    const name = `${safeName(release.artist_name)}-${safeName(release.title)}-freshtunes.zip`;
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(name)}"`);
+    res.send(zip);
+  } catch (error) {
+    console.error('FreshTunes package error:', error);
+    res.status(500).json({ message: 'Ошибка сборки пакета.' });
+  }
+});
+
+router.post('/freshtunes/:id/uploaded', auth, authorize('OWNER', 'ADMINISTRATOR'), async (req, res) => {
+  try {
+    const { upc, isrc, note } = req.body || {};
+    const result = await global.pool.query(
+      `UPDATE releases SET
+         status = 'Delivered',
+         freshtunes_status = 'sent',
+         freshtunes_sent_at = NOW(),
+         freshtunes_note = COALESCE($1, freshtunes_note),
+         upc = COALESCE(NULLIF($2,''), upc),
+         isrc = COALESCE(NULLIF($3,''), isrc),
+         updated_at = NOW()
+       WHERE id = $4 RETURNING *`,
+      [note || 'Загружено во FreshTunes вручную из админки', upc || '', isrc || '', req.params.id]
+    );
+    if (result.rows.length === 0) return res.status(404).json({ message: 'Релиз не найден.' });
+    const release = result.rows[0];
+
+    await global.pool.query(
+      `INSERT INTO release_history (id, release_id, from_status, to_status, comment, changed_by)
+       VALUES ($1,$2,$3,'Delivered',$4,$5)`,
+      [global.uuidv4(), release.id, release.status || 'Approved', note || 'Загружено во FreshTunes', req.user.id]
+    );
+    await global.pool.query(
+      `INSERT INTO notifications (id, user_id, title, message, type, release_id) VALUES ($1,$2,$3,$4,'success',$5)`,
+      [global.uuidv4(), release.artist_id, 'Релиз отправлен на площадки',
+       `Релиз "${release.title}" загружен во FreshTunes и отправлен на площадки.`, release.id]
+    );
+    await logAction(req.user.id, `FreshTunes: загружено вручную (${release.title})`, release.id, 'release', { upc, isrc });
+    res.json({ message: 'Релиз отмечен как загруженный во FreshTunes', release });
+  } catch (error) {
+    console.error('FreshTunes uploaded error:', error);
+    res.status(500).json({ message: 'Ошибка сервера.' });
+  }
+});
+
 async function logAction(adminId, action, targetId, targetType, details = {}) {
   try {
     await global.pool.query(
@@ -538,7 +738,7 @@ async function logAction(adminId, action, targetId, targetType, details = {}) {
       [global.uuidv4(), adminId, action, targetId, targetType, JSON.stringify(details)]
     );
   } catch (error) {
-    console.error('Ошибка записи в журнал:', error);
+    console.error('Log error:', error);
   }
 }
 

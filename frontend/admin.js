@@ -45,6 +45,7 @@ document.querySelectorAll('.menu-item').forEach(item => {
 
     const loaders = {
       overview: loadOverview, users: loadUsers, releases: loadReleases,
+      freshtunes: loadFreshTunes,
       'delete-release': () => {},
       fasttrack: loadFastTrack, staff: loadStaff, news: loadNews,
       logs: loadLogs, settings: loadSettings
@@ -509,3 +510,201 @@ function escapeHtml(text) {
 }
 
 loadOverview();
+
+// ========== FRESHTUNES BRIDGE (ADMIN ONLY) ==========
+let ftCurrent = null;
+let ftCabinetUrl = 'https://freshtunes.com/';
+
+async function loadFreshTunes() {
+  const list = document.getElementById('freshtunes-list');
+  if (!list) return;
+  list.innerHTML = '<div class="empty-state">Загрузка...</div>';
+  try {
+    const cfg = await api('/admin/freshtunes/config');
+    ftCabinetUrl = cfg.cabinetUrl || ftCabinetUrl;
+    const link = document.getElementById('ft-cabinet-link');
+    const openBtn = document.getElementById('ft-open-cabinet');
+    if (link) { link.href = ftCabinetUrl; link.textContent = ftCabinetUrl; }
+    if (openBtn) openBtn.href = ftCabinetUrl;
+
+    const data = await api('/admin/freshtunes/releases');
+    const releases = data.releases || [];
+    if (releases.length === 0) {
+      list.innerHTML = '<div class="empty-state"><h3>Нет одобренных релизов</h3><p>Когда релиз будет одобрен, он появится здесь для переноса во FreshTunes.</p></div>';
+      return;
+    }
+    list.innerHTML = releases.map(r => `
+      <div class="release-item">
+        <div class="release-info">
+          <h3>${escapeHtml(r.title || '')}</h3>
+          <div class="release-meta">
+            <span>${escapeHtml(r.artist_name || '')}</span>
+            <span class="status-badge status-${escapeHtml(r.status || '')}">${statusLabel(r.status)}</span>
+            <span class="status-badge">${r.freshtunes_status === 'sent' ? '✅ FreshTunes: отправлен' : '⏳ FreshTunes: готов'}</span>
+          </div>
+          <div class="release-meta" style="margin-top:6px;color:var(--text-muted);font-size:13px;">
+            <span>${escapeHtml(r.genre || '-')}</span>
+            <span>${r.release_date ? new Date(r.release_date).toLocaleDateString('ru-RU') : 'Без даты'}</span>
+          </div>
+        </div>
+        <div class="release-actions">
+          <button class="btn-small" onclick="openFreshTunesModal('${r.id}')">Залить в мой кабинет FreshTunes</button>
+        </div>
+      </div>
+    `).join('');
+    window.__ftReleases = releases;
+  } catch (e) {
+    list.innerHTML = `<div class="empty-state"><h3>Ошибка</h3><p>${escapeHtml(e.message)}</p></div>`;
+  }
+}
+
+function ftMeta(release) {
+  return {
+    'Название': release.title || '',
+    'Артист': release.artist_name || '',
+    'Версия': release.version || 'Original',
+    'Жанр': release.genre || '',
+    'Язык': release.language || 'ru',
+    'Дата релиза': release.release_date ? new Date(release.release_date).toISOString().slice(0,10) : '',
+    'Explicit': release.explicit_content ? 'Yes' : 'No',
+    'Лейбл/Копирайт': release.copyright_holder || release.label || 'AUDIO DIGITAL',
+    'Тип': release.type || 'Single',
+    'UPC': release.upc || '',
+    'ISRC': release.isrc || ''
+  };
+}
+
+window.openFreshTunesModal = async function(id) {
+  const releases = window.__ftReleases || [];
+  const r = releases.find(x => x.id === id);
+  if (!r) return;
+  ftCurrent = r;
+  document.getElementById('ft-modal-sub').textContent = `${r.artist_name || ''} — ${r.title || ''}`;
+  document.getElementById('ft-open-cabinet').href = ftCabinetUrl;
+  const dlBtn = document.getElementById('ft-download-package');
+  if (dlBtn) dlBtn.dataset.id = r.id;
+  document.getElementById('ft-upc').value = r.upc || '';
+  document.getElementById('ft-isrc').value = r.isrc || '';
+  document.getElementById('ft-note').value = r.freshtunes_note || '';
+  document.getElementById('ft-modal-status').textContent = '';
+
+  const meta = ftMeta(r);
+  const grid = document.getElementById('ft-meta-grid');
+  grid.innerHTML = Object.entries(meta).map(([k,v]) => `
+    <div style="background:#0b0f12;border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:10px;">
+      <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">${escapeHtml(k)}</div>
+      <div style="display:flex;gap:8px;align-items:flex-start;justify-content:space-between;">
+        <div id="ft-meta-${k}" style="word-break:break-word;">${escapeHtml(String(v || '—'))}</div>
+        <button class="btn-small" type="button" onclick="ftCopyField('${k.replace(/'/g, "\\'")}')">Скопировать</button>
+      </div>
+    </div>
+  `).join('');
+
+  const files = [];
+  if (r.file_url) files.push(`<div>Аудио: <a href="${escapeHtml(r.file_url)}" target="_blank" rel="noopener noreferrer" style="color:var(--green-accent);">открыть</a></div>`);
+  if (r.cover_url) files.push(`<div>Обложка: <a href="${escapeHtml(r.cover_url)}" target="_blank" rel="noopener noreferrer" style="color:var(--green-accent);">открыть</a></div>`);
+  if (files.length === 0) files.push('<div>Файлы не прикреплены.</div>');
+  document.getElementById('ft-files').innerHTML = files.join('');
+
+  const modal = document.getElementById('ft-modal');
+  modal.style.display = 'flex';
+}
+
+window.ftCopyField = async function(key) {
+  if (!ftCurrent) return;
+  const meta = ftMeta(ftCurrent);
+  const value = String(meta[key] ?? '');
+  try {
+    await navigator.clipboard.writeText(value);
+    const st = document.getElementById('ft-modal-status');
+    if (st) { st.textContent = `Скопировано: ${key}`; setTimeout(()=>{ if(st.textContent===`Скопировано: ${key}`) st.textContent=''; }, 1500); }
+  } catch (e) {
+    alert('Не удалось скопировать. Скопируйте вручную.');
+  }
+}
+
+document.getElementById('ft-modal-close')?.addEventListener('click', () => {
+  document.getElementById('ft-modal').style.display = 'none';
+});
+document.getElementById('ft-modal')?.addEventListener('click', (e) => {
+  if (e.target.id === 'ft-modal') document.getElementById('ft-modal').style.display = 'none';
+});
+
+document.getElementById('ft-download-userscript')?.addEventListener('click', () => {
+  if (!ftCurrent) return;
+  const meta = ftMeta(ftCurrent);
+  const data = JSON.stringify(meta);
+  const script = `// ==UserScript==
+// @name         AUDIO DIGITAL FreshTunes Autofill
+// @namespace    audio-digital
+// @version      1.0
+// @description  Autofill helper for FreshTunes cabinet (manual field mapping may be needed)
+// @match        https://freshtunes.com/*
+// @grant        GM_setClipboard
+// ==/UserScript==
+
+(function() {
+  const data = ${data};
+  const box = document.createElement('div');
+  box.style.cssText='position:fixed;right:16px;bottom:16px;z-index:999999;background:#111;color:#fff;padding:12px;border:1px solid #2ecc71;border-radius:10px;font:13px Arial;max-width:320px;box-shadow:0 10px 30px rgba(0,0,0,.4)';
+  box.innerHTML='<div style="font-weight:700;margin-bottom:8px;">AUDIO DIGITAL → FreshTunes</div><div style="margin-bottom:8px;color:#bbb;">Данные релиза готовы. Нажмите кнопку, чтобы скопировать JSON метаданных.</div><button id="ad-copy-meta" style="padding:8px 10px;cursor:pointer;">Скопировать метаданные</button>';
+  document.body.appendChild(box);
+  box.querySelector('#ad-copy-meta').onclick = async () => {
+    const text = JSON.stringify(data, null, 2);
+    try { await navigator.clipboard.writeText(text); alert('Метаданные скопированы'); }
+    catch(e) { prompt('Скопируйте вручную:', text); }
+  };
+})();
+`;
+  const blob = new Blob([script], {type: 'text/javascript'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `freshtunes-autofill-${(ftCurrent.title||'release').replace(/[^a-z0-9а-яё_-]+/gi,'_')}.user.js`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+});
+
+document.getElementById('ft-download-package')?.addEventListener('click', async () => {
+  if (!ftCurrent) return;
+  const st = document.getElementById('ft-modal-status');
+  st.textContent = 'Собираем пакет...';
+  try {
+    const response = await fetch(`${API_URL}/admin/freshtunes/package/${ftCurrent.id}`, {
+      headers: { ...headers }
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(()=>({message:'Ошибка'}));
+      throw new Error(data.message || 'Ошибка скачивания');
+    }
+    const blob = await response.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    const safe = (s)=>String(s||'release').replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').slice(0,60);
+    a.download = `${safe(ftCurrent.artist_name)}-${safe(ftCurrent.title)}-freshtunes.zip`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+    st.textContent = 'Пакет скачан.';
+  } catch (e) {
+    st.textContent = 'Ошибка: ' + e.message;
+  }
+});
+
+document.getElementById('ft-mark-uploaded')?.addEventListener('click', async () => {
+  if (!ftCurrent) return;
+  const st = document.getElementById('ft-modal-status');
+  st.textContent = 'Сохраняем...';
+  try {
+    const upc = document.getElementById('ft-upc').value.trim();
+    const isrc = document.getElementById('ft-isrc').value.trim();
+    const note = document.getElementById('ft-note').value.trim();
+    const data = await api(`/admin/freshtunes/${ftCurrent.id}/uploaded`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ upc, isrc, note })
+    });
+    st.textContent = 'Готово: релиз отмечен как загруженный.';
+    await loadFreshTunes();
+  } catch (e) {
+    st.textContent = 'Ошибка: ' + e.message;
+  }
+});

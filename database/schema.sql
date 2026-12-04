@@ -236,3 +236,11 @@ INSERT INTO news (title, content, is_published) VALUES
   ('Площадки дистрибуции', 'Список площадок дистрибуции расширяется. Актуальный перечень уточняйте у поддержки.', TRUE),
   ('Обновление модерации', 'Проверка релизов занимает до 7 дней. Модераторы оставляют комментарии по каждому релизу.', TRUE)
 ON CONFLICT DO NOTHING;
+
+-- FreshTunes bridge metadata
+ALTER TABLE releases ADD COLUMN IF NOT EXISTS upc VARCHAR(64);
+ALTER TABLE releases ADD COLUMN IF NOT EXISTS isrc VARCHAR(64);
+ALTER TABLE releases ADD COLUMN IF NOT EXISTS explicit_content BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE releases ADD COLUMN IF NOT EXISTS version VARCHAR(100) NOT NULL DEFAULT 'Original';
+ALTER TABLE releases ADD COLUMN IF NOT EXISTS language VARCHAR(50) NOT NULL DEFAULT 'ru';
+ALTER TABLE releases ADD COLUMN IF NOT EXISTS copyright_holder VARCHAR(255);

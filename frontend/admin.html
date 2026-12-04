@@ -30,6 +30,7 @@
         <button class="menu-item active" data-section="overview">📊 Статистика</button>
         <button class="menu-item" data-section="users">👥 Пользователи</button>
         <button class="menu-item" data-section="releases">🎵 Релизы</button>
+        <button class="menu-item" data-section="freshtunes">🚀 FreshTunes Bridge</button>
         <button class="menu-item" data-section="delete-release">🗑 Удалить релиз</button>
         <button class="menu-item" data-section="fasttrack">⚡ Fast Track <span class="badge red-badge">500 ₽</span></button>
         <button class="menu-item" data-section="staff">🛡 Сотрудники</button>
@@ -77,6 +78,19 @@
         <div id="admin-releases" class="releases-list"></div>
       </section>
 
+
+      <!-- FreshTunes Bridge (admin only) -->
+      <section id="section-freshtunes" class="dash-section">
+        <div class="section-header">
+          <h1>FreshTunes Bridge</h1>
+          <p style="color:var(--text-muted);margin-top:8px;">Закрытый модуль: виден только администратору. Одобренные релизы готовятся и переносятся в ваш кабинет FreshTunes.</p>
+        </div>
+        <div class="info-box" style="margin-bottom:20px;">
+          <p><strong>Кабинет:</strong> <a id="ft-cabinet-link" href="https://freshtunes.com/" target="_blank" rel="noopener noreferrer" style="color:var(--green-accent);">https://freshtunes.com/</a></p>
+          <p style="margin-top:8px;color:var(--text-muted);">Откройте релиз, скопируйте метаданные, скачайте пакет и загрузите в свой кабинет FreshTunes.</p>
+        </div>
+        <div id="freshtunes-list" class="releases-list"></div>
+      </section>
       <!-- Удаление релиза -->
       <section id="section-delete-release" class="dash-section">
         <div class="section-header"><h1>Удалить релиз</h1></div>
@@ -161,6 +175,61 @@
   </div>
 
   <script src="common.js"></script>
+  
+  <!-- FreshTunes Modal -->
+  <div id="ft-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:2000;align-items:center;justify-content:center;padding:20px;">
+    <div style="width:min(980px,100%);max-height:92vh;overflow:auto;background:#101418;border:1px solid rgba(0,255,170,.18);border-radius:18px;box-shadow:0 20px 80px rgba(0,0,0,.55);padding:24px;">
+      <div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:18px;">
+        <div>
+          <h2 style="margin:0 0 6px 0;">Залить в мой кабинет FreshTunes</h2>
+          <p id="ft-modal-sub" style="color:var(--text-muted);margin:0;"></p>
+        </div>
+        <button id="ft-modal-close" class="btn-login" type="button">Закрыть</button>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-bottom:18px;">
+        <div class="info-box" style="margin:0;">
+          <h3 style="margin-top:0;">1. Перейти в кабинет</h3>
+          <p style="color:var(--text-muted);margin-bottom:12px;">Откроется ваш личный кабинет FreshTunes в новой вкладке.</p>
+          <a id="ft-open-cabinet" class="btn-primary" href="https://freshtunes.com/" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none;">Открыть кабинет FreshTunes</a>
+        </div>
+        <div class="info-box" style="margin:0;">
+          <h3 style="margin-top:0;">2. Скачать пакет</h3>
+          <p style="color:var(--text-muted);margin-bottom:12px;">ZIP с аудио, обложкой и meta.txt.</p>
+          <button id="ft-download-package" class="btn-primary" type="button">Скачать пакет (.zip)</button>
+        </div>
+        <div class="info-box" style="margin:0;">
+          <h3 style="margin-top:0;">3. Автозаполнение</h3>
+          <p style="color:var(--text-muted);margin-bottom:12px;">Локальный userscript для Tampermonkey (только для вас).</p>
+          <button id="ft-download-userscript" class="btn-secondary" type="button">Скачать .user.js</button>
+        </div>
+      </div>
+
+      <div class="info-box" style="margin-bottom:18px;">
+        <h3 style="margin-top:0;">Метаданные (копировать в 1 клик)</h3>
+        <div id="ft-meta-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;"></div>
+      </div>
+
+      <div class="info-box" style="margin-bottom:18px;">
+        <h3 style="margin-top:0;">Файлы</h3>
+        <div id="ft-files" style="color:var(--text-muted);"></div>
+      </div>
+
+      <div class="info-box">
+        <h3 style="margin-top:0;">Отметить как загруженный</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
+          <div class="form-group"><label for="ft-upc">UPC</label><input type="text" id="ft-upc" placeholder="UPC (если присвоен)"></div>
+          <div class="form-group"><label for="ft-isrc">ISRC</label><input type="text" id="ft-isrc" placeholder="ISRC (если присвоен)"></div>
+        </div>
+        <div class="form-group" style="margin-top:10px;"><label for="ft-note">Заметка</label><textarea id="ft-note" rows="2" placeholder="Загружено в FreshTunes вручную"></textarea></div>
+        <div class="form-actions" style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;">
+          <button id="ft-mark-uploaded" class="btn-primary" type="button">Отметить как загруженный во FreshTunes</button>
+          <span id="ft-modal-status" style="color:var(--text-muted);align-self:center;"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="admin.js"></script>
   <script src="/ny.js"></script>
 </body>
