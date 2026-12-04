@@ -54,15 +54,6 @@
     document.body.appendChild(snow);
   }
 
-  function addHeroBadge() {
-    const hero = document.querySelector('.hero-content');
-    if (!hero || hero.querySelector('.ny-badge')) return;
-    const badge = document.createElement('div');
-    badge.className = 'ny-badge';
-    badge.innerHTML = '<span class="ny-badge-dot" aria-hidden="true"></span><span>Зимний вайб на AUDIO DIGITAL</span>';
-    hero.insertBefore(badge, hero.firstChild);
-  }
-
   function addToggle() {
     if (document.getElementById('ny-toggle')) return;
     const btn = document.createElement('button');
@@ -90,8 +81,6 @@
       const el = document.getElementById(id);
       if (el) el.remove();
     });
-    const badge = document.querySelector('.ny-badge');
-    if (badge) badge.remove();
     document.body.classList.remove('ny-enabled');
   }
 
@@ -101,7 +90,6 @@
       document.body.classList.add('ny-enabled');
       addGarland();
       addSnow();
-      addHeroBadge();
     } else {
       removeNodes();
     }
