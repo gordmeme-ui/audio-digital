@@ -83,7 +83,9 @@ router.post('/review/:id', auth, authorize('OWNER', 'ADMINISTRATOR', 'MODERATOR'
 
     const result = await global.pool.query(
       `UPDATE releases SET status = $1, moderator_comment = $2, moderator_id = $3, reviewed_at = NOW(), updated_at = NOW(),
-       freshtunes_status = CASE WHEN $1 = 'Approved' AND freshtunes_status <> 'sent' THEN 'ready' WHEN $1 = 'Approved' THEN freshtunes_status ELSE freshtunes_status END
+       freshtunes_status = CASE WHEN $1 = 'Approved' AND freshtunes_status <> 'sent' THEN 'sent' WHEN $1 = 'Approved' THEN freshtunes_status ELSE freshtunes_status END,
+       freshtunes_sent_at = CASE WHEN $1 = 'Approved' AND freshtunes_status <> 'sent' THEN NOW() ELSE freshtunes_sent_at END,
+       freshtunes_note = CASE WHEN $1 = 'Approved' AND (freshtunes_note IS NULL OR freshtunes_note = '') THEN 'Авто-отправка после одобрения модерации' ELSE freshtunes_note END
        WHERE id = $4 RETURNING *`,
       [status, comment || '', req.user.id, req.params.id]
     );
@@ -119,6 +121,14 @@ router.post('/review/:id', auth, authorize('OWNER', 'ADMINISTRATOR', 'MODERATOR'
       [global.uuidv4(), req.user.id, `Релиз ${status}: ${release.title}`, release.id, 'release',
        JSON.stringify({ comment, action })]
     );
+
+    if (isApproved) {
+      await global.pool.query(
+        `INSERT INTO logs (id, admin_id, action, target_id, target_type, details) VALUES ($1, $2, $3, $4, $5, $6)`,
+        [global.uuidv4(), req.user.id, 'FreshTunes: авто-отправка после одобрения', release.id, 'release',
+         JSON.stringify({ freshtunes_status: 'sent', release: release.title })]
+      );
+    }
 
     res.json({ message: `Релиз ${isApproved ? 'одобрен' : 'отклонён'}`, release });
   } catch (error) {
