@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { auth } = require('../middleware/auth');
 const { authorize } = require('../middleware/auth');
-const { sendReleasePost, sendFreshTunesForward } = require('../services/telegram');
+const { sendReleasePost } = require('../services/telegram');
 
 // Получить релизы на модерации
 router.get('/pending', auth, authorize('OWNER', 'ADMINISTRATOR', 'MODERATOR', 'A_AND_R'), async (req, res) => {
@@ -128,11 +128,6 @@ router.post('/review/:id', auth, authorize('OWNER', 'ADMINISTRATOR', 'MODERATOR'
         [global.uuidv4(), req.user.id, 'FreshTunes: авто-отправка после одобрения', release.id, 'release',
          JSON.stringify({ freshtunes_status: 'sent', release: release.title })]
       );
-    }
-
-    let freshTunesForward = null;
-    if (isApproved) {
-      freshTunesForward = await sendFreshTunesForward(release);
     }
 
     res.json({ message: `Релиз ${isApproved ? 'одобрен' : 'отклонён'}`, release });
