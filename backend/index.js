@@ -144,12 +144,32 @@ async function renderSeoPage(res, filename) {
   res.type('html').send(html);
 }
 
-app.get('/', (req, res) => renderSeoPage(res, 'index.html'));
+const FRONTEND = path.join(__dirname, '../frontend');
+const page = (file) => (req, res) => res.sendFile(path.resolve(FRONTEND, file));
 
+app.get('/', (req, res) => renderSeoPage(res, 'index.html'));
 app.get('/music', (req, res) => renderSeoPage(res, 'music.html'));
 
-// Раздача фронтенда (работает и в разработке, и в продакшене)
-app.use(express.static(path.join(__dirname, '../frontend')));
+const cleanPages = {
+  '/dashboard': 'dashboard.html',
+  '/admin': 'admin.html',
+  '/auth': 'auth.html',
+  '/login': 'auth.html',
+  '/register': 'auth.html',
+  '/moderator': 'moderator.html',
+  '/privacy': 'privacy.html',
+  '/terms': 'terms.html',
+  '/security': 'security.html',
+  '/release': 'dashboard.html',
+  '/releases': 'music.html',
+};
+
+for (const [route, file] of Object.entries(cleanPages)) {
+  app.get(route, page(file));
+}
+
+// Clean frontend static serving
+app.use(express.static(FRONTEND));
 
 // SPA-fallback: любые не-API пути отдают главную страницу
 app.get('/{*splat}', (req, res, next) => {

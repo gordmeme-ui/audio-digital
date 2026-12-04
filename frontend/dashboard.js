@@ -68,8 +68,9 @@ document.querySelectorAll('.menu-item').forEach(item => {
   });
 });
 
-// Открываем нужный раздел по URL, например /dashboard.html?section=new-release
-const requestedSection = new URLSearchParams(window.location.search).get('section');
+// Открываем нужный раздел по URL, например /release
+const requestedSection = new URLSearchParams(window.location.search).get('section')
+  || (window.location.pathname === '/release' ? 'new-release' : '');
 if (requestedSection) {
   const target = document.querySelector(`[data-section="${requestedSection}"]`);
   if (target) target.click();
