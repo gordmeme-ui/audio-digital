@@ -1,65 +1,127 @@
-/* Новогодняя версия AUDIO DIGITAL — включается переключателем */
+/* Новогодняя версия AUDIO DIGITAL */
 
 body.ny-enabled .navbar {
-  top: 24px;
+  top: 28px;
 }
 
 body.ny-enabled .music-page,
 body.ny-enabled .legal,
 body.ny-enabled .dashboard-main,
-body.ny-enabled .auth-container {
+body.ny-enabled .auth-container,
+body.ny-enabled .admin-container,
+body.ny-enabled .mod-container {
   padding-top: 140px;
 }
 
-/* Гирлянда: ровно 25 лампочек */
+body.ny-enabled .hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at top, rgba(46, 204, 113, 0.12), transparent 55%),
+    radial-gradient(ellipse at 80% 20%, rgba(255, 71, 87, 0.10), transparent 45%);
+  pointer-events: none;
+}
+
+body.ny-enabled .hero {
+  position: relative;
+}
+
+body.ny-enabled .hero-content h1 {
+  text-shadow: 0 0 24px rgba(46, 204, 113, 0.18);
+}
+
+body.ny-enabled .btn-primary,
+body.ny-enabled .btn-register {
+  box-shadow: 0 0 0 rgba(46, 204, 113, 0);
+}
+
+body.ny-enabled .btn-primary:hover,
+body.ny-enabled .btn-register:hover {
+  box-shadow: 0 0 18px rgba(46, 204, 113, 0.35);
+}
+
+body.ny-enabled .feature-card,
+body.ny-enabled .contact-item,
+body.ny-enabled .news-card,
+body.ny-enabled .release-card,
+body.ny-enabled .track-row {
+  border-color: rgba(46, 204, 113, 0.18);
+}
+
+body.ny-enabled .feature-card:hover,
+body.ny-enabled .contact-item:hover,
+body.ny-enabled .news-card:hover {
+  box-shadow: 0 8px 30px rgba(46, 204, 113, 0.12);
+}
+
+/* Гирлянда */
 .ny-garland {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  height: 26px;
+  height: 30px;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-around;
-  padding: 0 12px;
+  padding: 0 10px;
   z-index: 950;
   pointer-events: none;
+  background: linear-gradient(to bottom, rgba(5, 10, 7, 0.55), transparent);
 }
 
 .ny-wire {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 6px;
-  height: 10px;
-  border-top: 3px solid #0c3b24;
+  left: -2%;
+  right: -2%;
+  top: 5px;
+  height: 14px;
+  border-top: 2px solid rgba(30, 90, 55, 0.9);
   border-radius: 50%;
 }
 
 .ny-bulb {
   position: relative;
-  width: 11px;
-  height: 16px;
-  border-radius: 50%;
+  top: 8px;
+  width: 10px;
+  height: 14px;
+  border-radius: 50% 50% 45% 45%;
   background: #2ecc71;
-  box-shadow: 0 0 10px rgba(46,204,113,.9);
-  animation: ny-blink 1.3s ease-in-out infinite alternate;
-  animation-delay: calc(var(--i) * 0.07s);
+  box-shadow: 0 0 10px rgba(46,204,113,.9), 0 0 20px rgba(46,204,113,.35);
+  animation: ny-blink 1.4s ease-in-out infinite alternate;
+  animation-delay: calc(var(--i) * 0.08s);
+}
+
+.ny-bulb::before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: 2px;
+  width: 6px;
+  height: 4px;
+  background: #2a3a30;
+  border-radius: 1px;
 }
 
 .ny-bulb:nth-child(4n) {
   background: #ff4757;
-  box-shadow: 0 0 10px rgba(255,71,87,.9);
+  box-shadow: 0 0 10px rgba(255,71,87,.9), 0 0 20px rgba(255,71,87,.35);
+}
+
+.ny-bulb:nth-child(4n + 1) {
+  background: #ffd166;
+  box-shadow: 0 0 10px rgba(255,209,102,.9), 0 0 20px rgba(255,209,102,.35);
 }
 
 .ny-bulb:nth-child(4n + 2) {
-  background: #ffd166;
-  box-shadow: 0 0 10px rgba(255,209,102,.9);
+  background: #74c0fc;
+  box-shadow: 0 0 10px rgba(116,192,252,.9), 0 0 20px rgba(116,192,252,.35);
 }
 
 @keyframes ny-blink {
-  from { opacity: .35; transform: scale(.9); }
-  to { opacity: 1; transform: scale(1.12); }
+  from { opacity: .45; filter: saturate(.8); transform: translateY(0); }
+  to   { opacity: 1; filter: saturate(1.2); transform: translateY(1px); }
 }
 
 /* Снег */
@@ -74,41 +136,81 @@ body.ny-enabled .auth-container {
 .ny-flake {
   position: absolute;
   top: -24px;
-  color: #ffffff;
+  color: #fff;
   user-select: none;
+  will-change: transform;
   animation: ny-fall linear infinite;
-  text-shadow: 0 0 6px rgba(255,255,255,.5);
+  text-shadow: 0 0 6px rgba(255,255,255,.45);
 }
 
 @keyframes ny-fall {
-  0% { transform: translateY(-10vh) rotate(0deg); }
-  100% { transform: translateY(110vh) rotate(360deg); }
+  0%   { transform: translateY(-10vh) translateX(0) rotate(0deg); }
+  100% { transform: translateY(110vh) translateX(24px) rotate(360deg); }
 }
 
-/* Переключатель */
+/* Кнопка переключения */
 .ny-toggle {
   position: fixed;
   right: 16px;
   bottom: 108px;
   z-index: 960;
-  padding: 10px 16px;
-  border: 1px solid #2ecc71;
-  border-radius: 22px;
-  background: rgba(10,15,12,.9);
+  padding: 10px 14px;
+  border: 1px solid rgba(46, 204, 113, 0.55);
+  border-radius: 999px;
+  background: rgba(10, 15, 12, 0.92);
   color: #f1f3f2;
   font-family: inherit;
   font-size: 13px;
+  line-height: 1;
   cursor: pointer;
-  box-shadow: 0 4px 18px rgba(0,0,0,.4);
-  transition: all .3s ease;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 18px rgba(0,0,0,.35);
+  transition: transform .2s ease, background .2s ease, border-color .2s ease;
 }
 
 .ny-toggle:hover {
-  background: #1a7a4c;
+  background: rgba(26, 122, 76, 0.95);
+  border-color: rgba(46, 204, 113, 0.9);
+  transform: translateY(-1px);
+}
+
+.ny-toggle:active {
+  transform: translateY(0);
+}
+
+/* Небольшой праздничный бейдж в герое */
+.ny-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  margin-bottom: 18px;
+  border-radius: 999px;
+  background: rgba(46, 204, 113, 0.12);
+  border: 1px solid rgba(46, 204, 113, 0.28);
+  color: #dff7ea;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+
+.ny-badge-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff4757;
+  box-shadow: 0 0 10px rgba(255, 71, 87, 0.8);
+  animation: ny-blink 1.2s ease-in-out infinite alternate;
 }
 
 @media (max-width: 600px) {
-  .ny-garland { padding: 0 4px; }
-  .ny-bulb { width: 8px; height: 12px; }
-  .ny-toggle { bottom: 92px; right: 10px; padding: 8px 12px; font-size: 12px; }
+  body.ny-enabled .navbar { top: 24px; }
+  .ny-garland { height: 26px; padding: 0 4px; }
+  .ny-bulb { width: 8px; height: 11px; top: 7px; }
+  .ny-bulb::before { width: 4px; left: 2px; }
+  .ny-toggle { bottom: 92px; right: 10px; padding: 9px 12px; font-size: 12px; }
+  .ny-badge { font-size: 12px; padding: 7px 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ny-bulb, .ny-flake, .ny-badge-dot { animation: none !important; }
 }

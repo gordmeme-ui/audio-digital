@@ -3,7 +3,7 @@ const router = express.Router();
 
 // Только одобренные и разрешённые к публикации в AUDIO DIGITAL MUSIC
 const APPROVED = "'Approved', 'Delivered'";
-const MUSIC_VISIBLE = `${MUSIC_VISIBLE} AND publish_to_music = TRUE AND (music_accelerated = TRUE OR release_date <= CURRENT_DATE)`;
+const MUSIC_VISIBLE = `status IN (${APPROVED}) AND publish_to_music = TRUE AND (music_accelerated = TRUE OR release_date <= CURRENT_DATE)`;
 const FIELDS = `id, title, artist_id, artist_name, genre, type, release_date, description,
                 cover_url, file_url, views, likes, status, created_at, publish_to_music, music_accelerated`;
 
