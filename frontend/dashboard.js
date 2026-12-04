@@ -43,8 +43,21 @@ document.getElementById('logout-btn').addEventListener('click', () => {
 // Инициализация
 document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('header-username').textContent = user.name || '';
-  document.getElementById('welcome-name').textContent = user.name || 'артист';
+  document.getElementById('welcome-name').textContent = user.name || 'Артист';
   document.getElementById('release-artist').value = user.name || '';
+
+  const staffRoles = ['ADMINISTRATOR', 'OWNER', 'MODERATOR', 'A_AND_R'];
+  if (staffRoles.includes(user.role)) {
+    const authButtons = document.getElementById('auth-buttons');
+    if (authButtons && !document.getElementById('admin-link')) {
+      const a = document.createElement('a');
+      a.id = 'admin-link';
+      a.href = '/admin';
+      a.className = 'btn-login';
+      a.textContent = 'Админка';
+      authButtons.insertBefore(a, authButtons.firstChild);
+    }
+  }
 
   await loadOverview();
   await loadProfile();
